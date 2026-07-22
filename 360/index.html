@@ -12,54 +12,13 @@
     body { margin: 0; }
     #viewer { width: 100vw; height: 100vh; }
 
-    /* Ocultar loader nativo de PSV */
-    .psv-loader { display: none !important; }
-
-    /* Loader personalizado */
-    #loader {
-      position: fixed;
-      inset: 0;
-      z-index: 9999;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 20px;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.3s ease;
-    }
-    #loader.visible {
-      opacity: 1;
-      pointer-events: all;
-    }
-    #loader img {
-      width: 180px;
-    }
-    #loader-barra-fondo {
-      width: 180px;
-      height: 6px;
-      background: rgba(255,255,255,0.3);
-      border-radius: 3px;
-      overflow: hidden;
-    }
-    #loader-barra {
-      height: 100%;
-      width: 0%;
-      background: #76B82A;
-      border-radius: 3px;
-      transition: width 0.1s ease;
-    }
-
+    /* Botón Inicio */
     #nav {
       position: fixed;
       bottom: 20px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 999;
-      display: flex;
-      gap: 10px;
-      align-items: center;
     }
     #nav button {
       padding: 6px 12px;
@@ -74,13 +33,11 @@
       box-shadow: 0px 4px 6px rgba(0,0,0,0.4);
       transition: background 0.2s ease;
     }
-    #nav button:hover { background: #548a1e; }
-    #nav button:disabled {
-      background: rgba(118, 184, 42, 0.3);
-      cursor: default;
-      box-shadow: none;
+    #nav button:hover {
+      background: #548a1e;
     }
 
+    /* Panel dev */
     #dev-panel {
       position: fixed;
       top: 20px;
@@ -110,6 +67,7 @@
       display: none;
     }
 
+    /* Marcador */
     .marcador {
       display: flex;
       align-items: center;
@@ -123,6 +81,7 @@
       filter: drop-shadow(0px 4px 6px rgba(0,0,0,0.4));
     }
 
+    /* Tooltip deslizante */
     .marcador-label {
       display: flex;
       align-items: center;
@@ -152,17 +111,8 @@
 <body>
   <div id="viewer"></div>
 
-  <!-- Loader personalizado -->
-  <div id="loader" class="visible">
-    <img src="fotos/logo.png" alt="Logo">
-    <div id="loader-barra-fondo">
-      <div id="loader-barra"></div>
-    </div>
-  </div>
-
   <div id="nav">
-    <button id="btn-atras" onclick="irAtras()" disabled>←</button>
-    <button onclick="irA('e00', false)">Inicio</button>
+    <button onclick="irA('escena1')">Inicio</button>
   </div>
 
   <!-- Panel dev: cambiar MODO_DEV a false para producción -->
@@ -184,7 +134,7 @@
   <script type="module">
     import { Viewer } from '@photo-sphere-viewer/core';
     import { MarkersPlugin } from '@photo-sphere-viewer/markers-plugin';
-    import { escenas, gifHTML } from './datos.js';
+    import { escenas } from './datos.js';
 
     // ← cambiar a false para producción
     const MODO_DEV = true;
@@ -193,88 +143,26 @@
       document.getElementById('dev-panel').style.display = 'none';
     }
 
-    const loader = document.getElementById('loader');
-    const loaderBarra = document.getElementById('loader-barra');
-
-    function mostrarLoader() {
-      loaderBarra.style.width = '0%';
-      loader.classList.add('visible');
-      // Animar barra de progreso
-      let progreso = 0;
-      const intervalo = setInterval(() => {
-        progreso += Math.random() * 15;
-        if (progreso >= 90) {
-          progreso = 90;
-          clearInterval(intervalo);
-        }
-        loaderBarra.style.width = progreso + '%';
-      }, 100);
-      return intervalo;
-    }
-
-    function ocultarLoader(intervalo) {
-      clearInterval(intervalo);
-      loaderBarra.style.width = '100%';
-      setTimeout(() => {
-        loader.classList.remove('visible');
-      }, 300);
-    }
-
-    const historial = [];
-    let escenaActual = 'e00';
-
-    // Mostrar loader inicial
-    const intervaloInicial = mostrarLoader();
-
     const viewer = new Viewer({
       container: document.querySelector('#viewer'),
-      panorama: escenas.e00.panorama,
+      panorama: escenas.escena1.panorama,
       navbar: false,
-      defaultYaw: escenas.e00.defaultYaw,
-      defaultPitch: escenas.e00.defaultPitch,
+      defaultYaw: escenas.escena1.defaultYaw,
+      defaultPitch: escenas.escena1.defaultPitch,
       plugins: [
-        [MarkersPlugin, { markers: escenas.e00.markers }],
+        [MarkersPlugin, { markers: escenas.escena1.markers }],
       ],
     });
 
     const markersPlugin = viewer.getPlugin(MarkersPlugin);
 
-    viewer.addEventListener('ready', () => {
-      ocultarLoader(intervaloInicial);
-    });
-
-    function actualizarBotonAtras() {
-      document.getElementById('btn-atras').disabled = historial.length === 0;
-    }
-
-    function navegarA(escenaId) {
+    window.irA = function(escenaId) {
       const escena = escenas[escenaId];
-      const intervalo = mostrarLoader();
       viewer.setPanorama(escena.panorama, {
         position: { yaw: escena.defaultYaw, pitch: escena.defaultPitch },
       }).then(() => {
         markersPlugin.setMarkers(escena.markers);
-        ocultarLoader(intervalo);
       });
-    }
-
-    window.irA = function(escenaId, guardarHistorial = true) {
-      if (guardarHistorial) {
-        historial.push(escenaActual);
-      } else {
-        historial.length = 0;
-      }
-      escenaActual = escenaId;
-      actualizarBotonAtras();
-      navegarA(escenaId);
-    };
-
-    window.irAtras = function() {
-      if (historial.length === 0) return;
-      const anterior = historial.pop();
-      escenaActual = anterior;
-      actualizarBotonAtras();
-      navegarA(anterior);
     };
 
     window.mostrarCoordenadas = function() {
@@ -283,7 +171,7 @@
       const pitch = (pos.pitch * 180 / Math.PI).toFixed(2);
       const coords = document.getElementById('dev-coords');
       coords.style.display = 'block';
-      coords.innerHTML = `escena: ${escenaActual}<br>yaw: ${yaw}deg<br>pitch: ${pitch}deg`;
+      coords.innerHTML = `yaw: ${yaw}deg<br>pitch: ${pitch}deg`;
     };
   </script>
 </body>
