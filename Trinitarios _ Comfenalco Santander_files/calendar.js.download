@@ -1,0 +1,84 @@
+
+var msmbtnPostback = '';
+
+
+var getCalendarDate = function(data_dictEnd,msmbtnPostbackEnd,type) {
+    
+    
+    let data_dict = data_dictEnd;
+
+    msmbtnPostback = msmbtnPostbackEnd;
+    
+    /*switch (type) {
+        case 'date_calendar':
+            msmbtnPostback = `${startDate.format('DD/MM/YYYY')}`;
+            data_dict = {'format' : { 'date':'DD/MM/YYYY'},'values':{'date':`${startDate.format('DD/MM/YYYY')}`}};
+            break;
+        case 'datetime_calendar':
+            msmbtnPostback = `${startDate.format('DD/MM/YYYY h:mm a')}`
+            data_dict = {'format' : {'date':'DD/MM/YYYY', 'hour': 'hh:mm'},
+                         'values' : {'date':`${startDate.format('DD/MM/YYYY')}`,'hour':`${startDate.format('hh:mm')}`}};
+            break;
+        case 'time_calendar':
+            msmbtnPostback = `${startDate.format('h:mm a')}`
+            data_dict = {'format' : {'hour': 'hh:mm'},'values':{'hour':`${startDate.format('hh:mm')}`}};
+            break;
+        case 'daterange_calendar':
+            msmbtnPostback = `Fecha inicio: ${startDate.format('DD/MM/YYYY')}, Fecha fin:${endDate.format('DD/MM/YYYY')}`;
+            data_dict = {'format' : {'date_range':{'initial':'DD/MM/YYYY','final': 'DD/MM/YYYY'}},
+                        'values':{'date_range':{'initial':`${startDate.format('DD/MM/YYYY')}`, 'final': `${endDate.format('DD/MM/YYYY')}`}}}     
+            break;
+        case 'datetimespaces_calendar':
+            msmbtnPostback = 'Procesando'
+            data_dict = {'format' : {},'values':{'date':`${startDate.format('DD/MM/YYYY')}`,
+                'time_range1': {
+                    'initial' : `${startDate.format('h:mm a')}`,        
+                    'final' : `${startDate.format('hh:mm')}`}, 
+               'time_range2':  {
+                    'initial' : `${startDate.format('h:mm a')}`,        
+                    'final' : `${startDate.format('hh:mm')}`}, 
+              }}
+            break;
+        case 'datetimepart_calendar':
+            msmbtnPostback = 'Procesando'
+            data_dict = {'format' : {},'values':{'date':`${startDate.format('DD/MM/YYYY')}`, 'session': 'mañana’/’tarde'}}            
+            break;
+        case 'datetimerange_calendar':
+            msmbtnPostback = 'Procesando'
+            data_dict = {'format' : {},'values':{'day_range':  {
+                'initial' : 'monday',        
+                'final' : 'friday'},
+           'time_range1': {
+                'initial' : 'hhi:mmi',        
+                'final' : 'hhf:mmf'}, 
+           'time_range2':  {
+                'initial' : 'hhi:mmi',        
+                'final' : 'hhf:mmf'}, 
+          }}
+            break;
+        case 'daterange_calendar':
+            msmbtnPostback = 'Procesando'
+            data_dict = {'format' : {'date_range':{'initial':'DD/MM/YYYY','final': 'DD/MM/YYYY'}},'values':{'date_range':{
+                'initial':'DDi/MMi/YYYYi', 
+                'final': 'DDf/MMf/YYYYf'}
+          } }
+          
+            break;
+        case 'schedule_calendar':
+            msmbtnPostback = `${startDate.format('DD/MM/YYYY, h:mm a')}`
+            data_dict = {'format' : {'date':'DD/MM/YYYY', 'hour': 'hh:mm'},'values':{'date':`${startDate.format('DD/MM/YYYY')}`,'hour':`${startDate.format('hh:mm')}`}};
+            break;
+       default :
+            msmbtnPostback = 'Pendiente'
+        break;
+    }*/
+    var respuesta = {};
+    respuesta.action = 'close_continue';
+    respuesta.reply = msmbtnPostback;
+    respuesta.type = type;
+    respuesta.data_dict=data_dict;
+    respuesta.operator_type='calendar';
+    var r = JSON.stringify(respuesta);
+    parent.postMessage(r, window.location.origin + '/bot');
+    
+}

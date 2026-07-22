@@ -1,0 +1,2623 @@
+function dynamicallyLoadScript(url, callback)
+{
+        // Adding the script tag to the head as suggested before
+        var head = document.head;
+        var script = document.createElement('script');
+        script.type = 'module';
+        script.src = url;
+    
+        // Then bind the event to the callback function.
+        // There are several events for cross browser compatibility.
+        script.onreadystatechange = callback;
+        script.onload = callback;
+    
+        // Fire the loading
+        head.appendChild(script);
+}
+function getTime() {
+    var dBot = new Date()
+
+    var day = String(dBot.getDate());
+    if (day < 10) {
+        day = '0' + day;
+    }
+
+    var monthsArray = ["Ene.", "Feb.", "Mar.", "Abr.", "May.", "Jun.", "Jul.", "Ago.", "Sep.", "Oct.", "Nov.", "Dic."];
+     
+    // {id: 1, language: "Español", tag: "es"}
+    // {id: 2, language: "Inglés", tag: "en"}
+    // {id: 3, language: "Portugués", tag: "pt"}
+    // {id: 4, language: "Francés", tag: "fr"}
+    if(this.ChatBotItem && this.ChatBotItem.language==2)
+        monthsArray = [ "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul","Aug", "Sep","Oct","Nov","Dec"];
+    else if (this.ChatBotItem && this.ChatBotItem.language==3)
+        monthsArray = [ "Jan", "Fev", "Mar", "Abr", "Mai","Jun", "Jul", "Ago", "Set","Out", "Nov", "Dez"];
+
+    var month = monthsArray[dBot.getMonth()];
+
+    var hour = String(dBot.getHours());
+    if (hour < 10) {
+        hour = '0' + hour;
+    }
+    var minutes = String(dBot.getMinutes());
+    if (minutes < 10) {
+        minutes = '0' + minutes;
+    }
+
+    var time = day + ' ' + month + '  ' + hour + ':' + minutes;
+
+    if(this.ChatBotItem && this.ChatBotItem.language ==2)
+        time = month + '  ' +  day + ' ' + hour + ':' + minutes;
+    
+    return time;
+}
+
+function bytesToSize(bytes) {
+    const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
+    if (bytes === 0) return 'n/a';
+    const i = parseInt(Math.floor(Math.log(Math.abs(bytes)) / Math.log(1024)), 10);
+    if (i === 0) return `${bytes} ${sizes[i]})`;
+    return `${Math.trunc((bytes / (1024 ** i)).toFixed(1))} ${sizes[i]}`;
+}
+
+
+
+function ReconnectingWebSocket(url, protocols, options) {
+
+    var response = {};
+
+    // Default settings
+    var settings = {
+
+        /** Whether this instance should log debug messages. */
+        debug: false,
+
+        /** Whether or not the websocket should attempt to connect immediately upon instantiation. */
+        automaticOpen: true,
+
+        /** The number of milliseconds to delay before attempting to reconnect. */
+        reconnectInterval: 1000,
+        /** The maximum number of milliseconds to delay a reconnection attempt. */
+        maxReconnectInterval: 30000,
+        /** The rate of increase of the reconnect delay. Allows reconnect attempts to back off when problems persist. */
+        reconnectDecay: 1.5,
+
+        /** The maximum time in milliseconds to wait for a connection to succeed before closing and retrying. */
+        timeoutInterval: 2000,
+
+        /** The maximum number of reconnection attempts to make. Unlimited if null. */
+        maxReconnectAttempts: null,
+
+        /** The binary type, possible values 'blob' or 'arraybuffer', default 'blob'. */
+        binaryType: 'blob'
+    }
+    if (!options) { options = {}; }
+
+    // Overwrite and define settings with options if they exist.
+    for (var key in settings) {
+        if (typeof options[key] !== 'undefined') {
+            response[key] = options[key];
+        } else {
+            response[key] = settings[key];
+        }
+    }
+
+    // These should be treated as read-only properties
+
+    /** The URL as resolved by the constructor. This is always an absolute URL. Read only. */
+    response.url = url;
+
+    /** The number of attempted reconnects since starting, or the last successful connection. Read only. */
+    response.reconnectAttempts = 0;
+
+    /**
+     * The current state of the connection.
+     * Can be one of: WebSocket.CONNECTING, WebSocket.OPEN, WebSocket.CLOSING, WebSocket.CLOSED
+     * Read only.
+     */
+    response.readyState = WebSocket.CONNECTING;
+
+    /**
+     * A string indicating the name of the sub-protocol the server selected; this will be one of
+     * the strings specified in the protocols parameter when creating the WebSocket object.
+     * Read only.
+     */
+    response.protocol = null;
+
+    /**
+     * An event listener to be called when the WebSocket connection's readyState changes to OPEN;
+     * this indicates that the connection is ready to send and receive data.
+     */
+    response.onopen = function(event) {};
+    /** An event listener to be called when the WebSocket connection's readyState changes to CLOSED. */
+    response.onclose = function(event) {};
+    /** An event listener to be called when a connection begins being attempted. */
+    response.onconnecting = function(event) {};
+    /** An event listener to be called when a message is received from the server. */
+    response.onmessage = function(event) {};
+    /** An event listener to be called when an error occurs. */
+    response.onerror = function(event) {};
+
+    /**
+     * Whether all instances of ReconnectingWebSocket should log debug messages.
+     * Setting this to true is the equivalent of setting all instances of ReconnectingWebSocket.debug to true.
+     */
+    response.debugAll = false;
+    response.CONNECTING = WebSocket.CONNECTING;
+    response.OPEN = WebSocket.OPEN;
+    response.CLOSING = WebSocket.CLOSING;
+    response.CLOSED = WebSocket.CLOSED;
+
+    // Private state variables
+
+    var self = response;
+    var ws;
+    var forcedClose = false;
+    var timedOut = false;
+    var eventTarget = document.createElement('div');
+
+    // Wire up "on*" properties as event handlers
+
+    eventTarget.addEventListener('open', function(event) { self.onopen(event); });
+    eventTarget.addEventListener('close', function(event) { self.onclose(event); });
+    eventTarget.addEventListener('connecting', function(event) { self.onconnecting(event); });
+    eventTarget.addEventListener('message', function(event) { self.onmessage(event); });
+    eventTarget.addEventListener('error', function(event) { self.onerror(event); });
+
+    // Expose the API required by EventTarget
+
+    response.addEventListener = eventTarget.addEventListener.bind(eventTarget);
+    response.removeEventListener = eventTarget.removeEventListener.bind(eventTarget);
+    response.dispatchEvent = eventTarget.dispatchEvent.bind(eventTarget);
+
+    /**
+     * This function generates an event that is compatible with standard
+     * compliant browsers and IE9 - IE11
+     *
+     * This will prevent the error:
+     * Object doesn't support this action
+     *
+     * http://stackoverflow.com/questions/19345392/why-arent-my-parameters-getting-passed-through-to-a-dispatched-event/19345563#19345563
+     * @param s String The name that the event should use
+     * @param args Object an optional object that the event will use
+     */
+    function generateEvent(s, args) {
+        var evt = document.createEvent("CustomEvent");
+        evt.initCustomEvent(s, false, false, args);
+        return evt;
+    };
+
+    response.open = function(reconnectAttempt) {
+        ws = new WebSocket(self.url, protocols || []);
+
+        ws.binaryType = response.binaryType;
+
+        if (reconnectAttempt) {
+            if (response.maxReconnectAttempts && response.reconnectAttempts > response.maxReconnectAttempts) {
+                return;
+            }
+        } else {
+            eventTarget.dispatchEvent(generateEvent('connecting'));
+            response.reconnectAttempts = 0;
+        }
+
+        if (self.debug || ReconnectingWebSocket.debugAll) {
+            console.debug('ReconnectingWebSocket', 'attempt-connect', self.url);
+        }
+
+        var localWs = ws;
+        var timeout = setTimeout(function() {
+            if (self.debug || ReconnectingWebSocket.debugAll) {
+                console.debug('ReconnectingWebSocket', 'connection-timeout', self.url);
+            }
+            timedOut = true;
+            localWs.close();
+            timedOut = false;
+        }, self.timeoutInterval);
+
+        ws.onopen = function(event) {
+            clearTimeout(timeout);
+            if (self.debug || ReconnectingWebSocket.debugAll) {
+                console.debug('ReconnectingWebSocket', 'onopen', self.url);
+            }
+
+
+            self.protocol = ws.protocol;
+            self.readyState = WebSocket.OPEN;
+            self.reconnectAttempts = 0;
+            var e = generateEvent('open');
+            e.isReconnect = reconnectAttempt;
+            reconnectAttempt = false;
+            eventTarget.dispatchEvent(e);
+        };
+
+        ws.onclose = function(event) {
+            clearTimeout(timeout);
+            ws = null;
+            if (forcedClose) {
+                self.readyState = WebSocket.CLOSED;
+                eventTarget.dispatchEvent(generateEvent('close'));
+            } else {
+                self.readyState = WebSocket.CONNECTING;
+                var e = generateEvent('connecting');
+                e.code = event.code;
+                e.reason = event.reason;
+                e.wasClean = event.wasClean;
+                eventTarget.dispatchEvent(e);
+                if (!reconnectAttempt && !timedOut) {
+                    if (self.debug || ReconnectingWebSocket.debugAll) {
+                        console.debug('ReconnectingWebSocket', 'onclose', self.url);
+                    }
+                    eventTarget.dispatchEvent(generateEvent('close'));
+                }
+
+                var timeout = self.reconnectInterval * Math.pow(self.reconnectDecay, self.reconnectAttempts);
+                setTimeout(function() {
+                    self.reconnectAttempts++;
+                    self.open(true);
+                }, timeout > self.maxReconnectInterval ? self.maxReconnectInterval : timeout);
+            }
+        };
+        ws.onmessage = function(event) {
+            if (self.debug || ReconnectingWebSocket.debugAll) {
+                // console.debug('ReconnectingWebSocket', 'onmessage', self.url, event.data);
+            }
+            var e = generateEvent('message');
+            e.data = event.data;
+            eventTarget.dispatchEvent(e);
+        };
+        ws.onerror = function(event) {
+            if (self.debug || ReconnectingWebSocket.debugAll) {
+                console.debug('ReconnectingWebSocket', 'onerror', self.url, event);
+            }
+            eventTarget.dispatchEvent(generateEvent('error'));
+        };
+
+    }
+
+    // Whether or not to create a websocket upon instantiation
+    if (response.automaticOpen == true) {
+        response.open(false);
+    }
+
+    /**
+     * Transmits data to the server over the WebSocket connection.
+     *
+     * @param data a text string, ArrayBuffer or Blob to send to the server.
+     */
+    response.send = function(data) {
+        if (ws) {
+            if (self.debug || ReconnectingWebSocket.debugAll) {
+                console.debug('ReconnectingWebSocket', 'send', self.url);
+            }
+            
+             return ws.send(data);
+        } else {
+            // response.open(false);
+            throw 'INVALID_STATE_ERR : Pausing to reconnect websocket';
+        }
+    };
+
+    /**
+     * Closes the WebSocket connection or connection attempt, if any.
+     * If the connection is already CLOSED, response method does nothing.
+     */
+    response.close = function(code, reason) {
+        console.log('entra close')
+        // Default CLOSE_NORMAL code
+        if (typeof code == 'undefined') {
+            code = 1000;
+        }
+        forcedClose = true;
+        if (ws) {
+            console.log('close')
+            ws.close(code, reason);
+        }
+
+    };
+
+    /**
+     * Additional public API method to refresh the connection if still open (close, re-open).
+     * For example, if the app suspects bad data / missed heart beats, it can try to refresh.
+     */
+    response.refresh = function() {
+        if (ws) {
+            ws.close();
+        }
+    };
+    return response;
+}
+
+function SocketBot(url, onOpen, SocketReceivedMessage) {
+    this.url = url;
+    this.key = null;
+    this.onOpen = onOpen;
+    this.SocketReceivedMessage = SocketReceivedMessage;
+    this.socket = null;
+    this.connect();
+}
+
+
+
+SocketBot.prototype.connect = function() {
+    if (!('WebSocket' in window)) {
+        console.log("WebSocke it not support on this browser");
+        return;
+    }
+
+    this.socket = ReconnectingWebSocket(this.url, null, { debug: true, reconnectInterval: 1000 });
+    this.socket.onopen = this.onOpen;
+    this.socket.onmessage = this.SocketReceivedMessage;
+}
+
+
+
+
+SocketBot.prototype.send = function(obj) {
+
+    
+   
+        if(this.key){
+            // Our nonce must be a 24 bytes Buffer (or Uint8Array)
+            const nonce = nacl.randomBytes(24)
+
+            // Our secret key must be a 32 bytes Buffer (or Uint8Array)
+           // const secretKey = window.buffer.Buffer.from(this.key, 'utf8')
+            
+           const secretKey = window.buffer.Buffer.from(this.key, 'utf8')
+            
+           // Make sure your data is also a Buffer of Uint8Array
+            const secretData = window.buffer.Buffer.from(JSON.stringify(obj), 'utf8');
+        // const secretData = Buffer.from('Hola me llamo camilo', 'utf8')
+            const encrypted = nacl.secretbox(secretData, nonce, secretKey)
+        
+            const result = `${nacl.util.encodeBase64(nonce)}:${nacl.util.encodeBase64(encrypted)}`
+
+            this.socket.send(result);
+         }
+        else
+        {
+             this.socket.send(JSON.stringify(obj));
+        }
+
+}
+
+function ChatBot(Params) {
+
+
+    /*Bot Properties*/
+    this.Params = Params;
+    this.config = false;
+    this.BotId = (Params.BotId == undefined ? "0" : Params.BotId);
+    this.BotVersionId = (Params.BotVersionId == undefined ? "0" : Params.BotVersionId);
+    this.BotUrl = '/bot/' + this.BotVersionId + '/webclient';
+    this.BotHost = (Params.BotHost == undefined || Params.BotHost == 'https://botai.guarumo.com' ? 'https://botai.smartdataautomation.com' : Params.BotHost);
+    this.BotName = '';
+    this.BotIcon = '';
+    this.BotObjects = '';
+    this.timer = null;
+
+     /*--- Client Parameters ---*/
+     this.CurrentUrl = window.location
+     this.BaseUrl = this.CurrentUrl.protocol + '//' + this.CurrentUrl.host + '/' + this.CurrentUrl.pathname.split('/')[1];
+     this.RemoteSessionId = (Params.RemoteSessionId == undefined ? '' : Params.RemoteSessionId)
+     this.UserVars = (Params.user_vars == undefined ? [] : Params.user_vars)
+     this.UserNick = (Params.UserNick == undefined ? 'Visitante' : Params.UserNick)
+     this.UserIcon = (Params.UserIcon == undefined ? 'https://thumbs.dreamstime.com/b/icono-del-azul-del-usuario-43464682.jpg' : Params.UserIcon)
+ 
+     /*---  Creation of Socket ---*/
+     this.protocol = this.BotHost.split('//')[0]
+     this.CleanURL = this.BotHost.split('//')[1]
+     var protocol = "wss";
+     if (this.protocol == "http:") {
+         protocol = "ws";
+     }
+  
+    getIp(this.BotHost+'/api_backend_ai/get_ip',this);
+
+   if(window.localStorage && window.localStorage.getItem('sessionid'))
+      this.SenderId = window.localStorage.getItem('sessionid');
+    /**
+     * Parámetros iniciales para hacer la consulta de la configuración inicial
+     */
+     var msgObject = {
+        'config': 'True',
+        'idBot': this.BotId,
+        'idBotVersion': this.BotVersionId,
+        'remote_session_id': this.RemoteSessionId,
+        'user_vars': this.UserVars!=undefined?this.UserVars:"",
+        'sender_id': this.SenderId !=undefined?this.SenderId:"",
+        'webclient_requesting': window.location.origin
+    }
+
+    getHandler( this.BotHost + '/api/socketio/getconfig/',msgObject,this);
+
+
+    /**
+     * Función que llama el endpoint que trae la configuración del bot. Si BotShowWindow es true el bot aparece abierto por lo 
+     * tanto se crea el websocket pero si el bot está cerrado, solo se abre el socket al hacer click sobre el ícono.
+     * @param {Url del endPoint donde se consulta ian información del bot} url 
+     * @param {Datos iniciales para traer la configuración del bot} data 
+     * @param {Configuracion inicial} this2 
+     */
+ function getHandler(url, data,this2) {
+
+
+     var request = new XMLHttpRequest();
+     
+     this_ = this2;
+     request.onreadystatechange = function() {
+     if (request.readyState == 4 && request.status == 200) {
+         var data = request.responseText;
+         
+            try {
+                //var configuracion = JSON.parse(data);
+                this_.configuracion = JSON.parse(data).config;
+                
+
+                if(this_.CurrentUrl.host==this_.CleanURL||this_.configuracion.BotActive == true)
+                {
+                    this_.inicializarChat();
+
+                    if (this_.config == false) {
+                        //this_.config = true;
+                        this_.applyConfiguration(this_.configuracion,true)
+
+                        if(/Mobi/.test(navigator.userAgent) && this_.configuracion.BotShowWindowMovil == 0 )
+                            this_.collapse(this_.Element.querySelector('.right-buttons'), 'show');
+                        else if ((/Mobi/.test(navigator.userAgent) && this_.configuracion.BotShowWindowMovil == 1 ) || this_.configuracion.BotShowWindow == 1 ) {
+
+                            var protocol = "wss";
+                            if (this_.protocol == "http:") {
+                                protocol = "ws";
+                            }
+                            if(this_.CleanURL.lastIndexOf('/') == (this_.CleanURL.length-1))
+                                this_.CleanURL = this_.CleanURL.substring(0,this_.CleanURL.lastIndexOf('/'));
+
+                            this_.SocketWeb = new SocketBot(protocol + '://' + this_.CleanURL + '/ws/chat/guarumoai/', getBotConfig.bind(this_), this_.SocketReceivedMessage.bind(this_));
+                        } else {
+                            this_.collapse(this_.Element.querySelector('.right-buttons'), 'show');
+                        }
+                    }
+
+
+                }
+                   
+              } catch (error) {
+                  console.log('Error al traer la configuración inicial: ', error.message);
+
+              }
+     }
+     };
+
+     request.open("POST", url);
+     request.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
+     request.setRequestHeader("Authorization", 'Basic NThiOEk3MnNpRExGR1d5M2NibE9OZ2dXYVhObHIzanR5TDI2QkxaSDp6SmdwRDBRQ1gxVzNMbHk5UVFXZnRXcGp6ek1VTHMzMGRWVGdtMzVZa3JqVWJ6UVowMzN6ZXc3Z1FNdWJ6ZGJDU1dQQVlhZ0J5VVZ6WExmWUROeXFiaEVPYjVZUTM3bHFtd0J4OVE3NmJBRTRVcXhXYWswRkNUTjN4Nm00Z1pLZg==' );
+     request.send(JSON.stringify(data));
+ }
+
+ 
+
+    function getBotConfig() {
+        var msgObject = {
+            'config': 'True',
+            'idBot': this.BotId,
+            'idBotVersion': this.BotVersionId,
+            'remote_session_id': this.RemoteSessionId,
+            'user_vars': this.UserVars,
+            'sender_id': this.SenderId !=undefined?this.SenderId:"",
+            'webclient_requesting': window.location.origin
+        }
+        
+        this.enviarMensaje(msgObject);
+    }
+}    
+function colorLink(a) {
+    var i = a.length;
+    while (i--) {
+        if (a[i].parentNode.className == 'msg-text msg-bot') {
+            a[i].className = 'linkified linkBot';
+            var color = 'color:' + this.Botlink_bot_color_glob;
+            a[i].setAttribute("style", color);
+        } else if (a[i].parentNode.className == 'msg-text msg-user') {
+            a[i].className = 'linkified linkUser';
+            var color = 'color:' + this.Botlink_user_color_glob;
+            a[i].setAttribute("style", color);
+        }
+    }
+}
+
+ChatBot.prototype.inicializarChat = function() {
+    /*HTML Elements*/
+    this.Element = document.getElementById('live-chat');
+    this.Element.classList.add('bot-div');
+
+    //Imagenes del bot cerrado
+    this.BaseImg = document.createElement('img');
+    this.BaseImg.setAttribute('class', 'img-responsive btn_open_chat');
+    this.BaseImg.setAttribute('id', 'btn_open_chat_img');
+
+    var this_url_image = this.BotHost + '/api/bot/chat_base_icon/' + this.BotId;
+    this.BaseImg.src = this_url_image;
+
+    //Imagenes del bot Ventana
+    this.iconImg = document.createElement('img');
+    this.iconImg.src = this.BotHost + '/api/bot/icon/' + this.BotId;
+    this.iconImg.setAttribute('class', 'bot-picture');
+    this.iconImg.setAttribute("id", "bot-avatar-picture");
+
+    /* Se agregan elementos al BOT */
+    this.Element.innerHTML = this.Element.innerHTML + '<div class="right-buttons collapse in" id="chat-button"><button class="btn-open btn_open_chat" id="btn_open_chat">' + this.BaseImg.outerHTML + '</button></div>'
+
+    var button_file = '<input type="file" enctype="multipart/form-data" name="upload_file_user" id="upload_file_user" class="inputfile btn-inputfile-user"  method="post" upload-payload="File_Uploaded" style="display:none"/><label id="btn-button-file" for="upload_file_user" style="width:10px;display:none;align-items:center;justify-content:center;margin-top:7px;"></label>'
+
+    this.Element.innerHTML = this.Element.innerHTML + '<div class="chat-container" id="chat-container" style="display: none"><header id="header-chat" class="clearfix"><div class="header-chat_avatar"><div class="header-chat_avatar-img">' + this.iconImg.outerHTML + '</div><div class="header-chat_avatar-label"><label class="bot-name">BotName</label></div></div><a href="#" class="chat-close" id="icon-chat-close">x</a></header><div id="chat-body" class="chat"><div class="chat-history"></div><div id="chat-input"><div id="div-chat-input"><input id="msgBox_input" type="text" class="msgBox" placeholder="Escribe tu mensaje" autofocus=""></div><button id="btn-button-send" type="button" class="btn-send" style="padding:7px !important;"></button>'+button_file+'</div></div></div>'
+
+    //this.Element.innerHTML = this.Element.innerHTML + '<div class="chat-container" id="chat-container" style="display: none"><header id="header-chat" class="clearfix"><div class="header-chat_avatar"><div class="header-chat_avatar-img">' + this.iconImg.outerHTML + '</div><div class="header-chat_avatar-label"><label class="bot-name">BotName</label></div></div><a href="#" class="chat-close" id="icon-chat-close">x</a></header><div id="chat-body" class="chat"><div class="chat-history"></div><fieldset id="chat-input"><div id="div-chat-input"><input id="msgBox_input" type="text" class="msgBox" placeholder="Escribe tu mensaje" autofocus=""></div><button id="btn-button-send" type="button" class="btn-send" style="padding:7px !important;"></button><button id="btn-button-file" type="button" class="btn-send" style="padding:7px !important;"></button></fieldset></div></div>'
+
+
+
+    /*Se agregan parametros al bot*/
+    this.MsgBox = this.Element.querySelector('.msgBox')
+    this.ChatHistory = this.Element.querySelector('.chat-history')
+    this.Header = this.Element.querySelector('header')
+    this.Chat = this.Element.querySelector('.chat')
+    this.ChatClose = this.Element.querySelector('.chat-close')
+    this.btn_open = this.Element.querySelector('.btn-open')
+    this.btn_send = this.Element.querySelector('.btn-send')
+    this.IframeContainer = ''
+    this.IframeBot = ''
+    this.last_msj = ''
+
+    var protocol = "wss";
+     if (this.protocol == "http:") {
+         protocol = "ws";
+     }
+
+    window.addEventListener('message', function(message) {
+        this.parentMessage(message);
+    }.bind(this), false);
+
+    this.Element.querySelector('.btn-inputfile-user').onchange = function(cambio) {
+        const momentBot = getTime();
+        this.ShowSendFile(cambio, momentBot, this.Element.querySelector('#upload_file_user'))
+    }.bind(this);
+
+    this.Header.onclick = function(e) {
+        e.preventDefault();
+        this.collapse(this.Element.querySelector('.right-buttons'), 'show')
+        this.collapse(this.Element.querySelector('.chat-container'), 'hide')
+    }.bind(this)
+
+    this.ChatClose.onclick = function(e) {
+        e.preventDefault();
+        this.collapse(this.Element.querySelector('.right-buttons'), 'show')
+        this.collapse(this.Element.querySelector('.chat-container'), 'hide')
+    }.bind(this)
+
+    this.btn_open.onclick = function(e) {
+        e.preventDefault();
+        this.collapse(this.Element.querySelector('.right-buttons'), 'hide')
+        this.collapse(this.Element.querySelector('.chat-container'), 'show');
+        
+        if (!this.SocketBot)
+        {
+            if(this.CleanURL.lastIndexOf('/') == (this.CleanURL.length-1))
+                this.CleanURL = this.CleanURL.substring(0,this.CleanURL.lastIndexOf('/'));
+            this.SocketWeb = new SocketBot(protocol + '://' + this.CleanURL + '/ws/chat/guarumoai/', this.getBotConfig.bind(this), this.SocketReceivedMessage.bind(this));         
+        }
+        else
+        if (this.InitialStepSent == false) {
+            this.SendInitialStep(this.Params)
+        }   
+    }.bind(this)
+
+    
+
+    this.MsgBox.onkeypress = function(e) {
+        if (e.keyCode == 13) {
+            if (this.ChatHistory.querySelectorAll('.upload_file_class').length > 0) {
+                if (this.MsgBox.value == '/reset') {
+                    e.preventDefault()
+                    this.ChatHistory.querySelectorAll('.upload_file_class')[0].remove()
+                    this.sendPlainMessage()
+                } else if (this.MsgBox.value.trim() == "") {
+                    this.MsgBox.value = ''
+                } else {
+                    var momentBot = getTime();
+                    this.ChatHistory.querySelector('.upload_file_class').remove()
+                    var message = this.MsgBox.value
+                    this.printMessage(momentBot, message, 'right');
+                    this.printUploadFile(momentBot, this.last_msj.message.upload_text, this.last_msj.message.quick_replies_upload)
+                }
+            } else if (this.IframeContainer != "") {
+                if (this.IframeContainer.indexOf() != -1) {
+                    if (this.MsgBox.value == '/reset') {
+                        e.preventDefault()
+                        this.ChatHistory.querySelectorAll('.upload_file_class').remove()
+                        this.sendPlainMessage()
+                    } else if (this.MsgBox.value.trim() == "") {
+                        this.MsgBox.value = ''
+                    } else {
+                        var momentBot = getTime();
+                        this.IframeContainer.hide('slow');
+                        setTimeout(function() {
+                                this.IframeContainer = ''
+                                var message = this.MsgBox.value
+                                this.printMessage(this.UserIcon, momentBot, this.UserNick, this.SenderId, message, 'right');
+                                this.printWebView(this.BotIcon, momentBot, this.BotName, this.BotId, this.last_msj.message.text, this.last_msj.message.webview)
+                            },
+                            500)
+                    }
+                } else {
+                    if (this.MsgBox.value.trim() == "") {
+                        this.MsgBox.value = ''
+                    } else {
+                        e.preventDefault()
+                        this.sendPlainMessage()
+                    }
+                }
+            } else {
+                if (this.MsgBox.value.trim() == "") {
+                    this.MsgBox.value = ''
+                } else {
+                    e.preventDefault()
+                    this.sendPlainMessage()
+                }
+            }
+        }
+    }.bind(this)
+
+    this.btn_send.onclick = function(e) {
+        if (this.ChatHistory.querySelectorAll('.upload_file_class').length > 0) {
+            if (this.MsgBox.value == '/reset') {
+                e.preventDefault();
+                this.ChatHistory.querySelectorAll('.upload_file_class')[0].remove();
+                this.sendPlainMessage()
+            } else if (this.MsgBox.value.trim() == "") {
+                this.MsgBox.value = ''
+            } else {
+                var momentBot = getTime();
+                this.ChatHistory.querySelector('.upload_file_class').remove();
+                var message = this.MsgBox.value;
+                this.printMessage(momentBot, message, 'right');
+                this.printUploadFile(momentBot, this.last_msj.message.upload_text, this.last_msj.message.quick_replies_upload)
+            }
+        } else if (this.IframeContainer != "") {
+            if (this.IframeContainer.indexOf() != -1) {
+                if (this.MsgBox.value == '/reset') {
+                    e.preventDefault();
+                    this.ChatHistory.querySelectorAll('.upload_file_class').remove();
+                    this.sendPlainMessage();
+                } else if (this.MsgBox.value.trim() == "") {
+                    this.MsgBox.value = '';
+                } else {
+                    var momentBot = getTime();
+                    this.IframeContainer.hide('slow');
+                    setTimeout(function() {
+                        this.IframeContainer = '';
+                        var message = this.MsgBox.value;
+                        this.printMessage(this.UserIcon, momentBot, this.UserNick, this.SenderId, message, 'right');
+                        this.printWebView(this.BotIcon, momentBot, this.BotName, this.BotId, this.last_msj.message.text, this.last_msj.message.webview)
+                    }, 500)
+                }
+            } else {
+                if (this.MsgBox.value.trim() == "") {
+                    this.MsgBox.value = ''
+                } else {
+                    e.preventDefault()
+                    this.sendPlainMessage()
+                }
+            }
+        } else {
+            if (this.MsgBox.value.trim() == "") {
+                this.MsgBox.value = ''
+            } else {
+                e.preventDefault()
+                this.sendPlainMessage()
+            }
+        }
+    }.bind(this)
+}
+
+ChatBot.prototype.enviarMensaje = function(obj) {
+    this.SocketWeb.send(obj);
+}
+
+ChatBot.prototype.parentMessage = function(message, _this) {
+    try {
+        var datos = JSON.parse(message.data);
+    } catch (error) {
+        return false;
+    }
+
+    var momentBot = getTime();
+    var elements = document.getElementsByClassName('iframe-container-class')
+
+    
+
+    switch (datos.action) {
+        case 'simple_close':
+            for (var i = 0; i < elements.length; i++) { elements[i].style.display = 'none' }
+            this.printMessage(momentBot, datos.reply, 'left')
+            break;
+        case 'close':
+            for (var i = 0; i < elements.length; i++) { elements[i].style.display = 'none' }
+            setTimeout(function() {
+                    if (this.IframeContainer) {
+                        this.IframeContainer = '';
+                        var elem = document.getElementById("iframe-container");
+                        elem.parentNode.removeChild(elem);
+                    }
+                    var message = datos.reply;
+                    var msgObject = {
+                        'idBotVersion': this.BotVersionId,
+                        'idBot': this.BotId,
+                        'object': 'page',
+                        'entry': [{
+                            'messaging': [{
+                                'sender': { 'id': this.SenderId },
+                                'recipient': { 'id': this.BaseUrl },
+                                'message': { 'text': message }
+                            }]
+                        }]
+                    };
+                    this.enviarMensaje(msgObject);
+                }.bind(this),
+                500
+            );
+            break;
+        case 'alert':
+            alert(datos.reply);
+            break;
+        case 'check':
+            if (this.IframeContainer.classList) {
+                this.IframeContainer.classList.remove('hidden')
+            }
+            if (this.IframeContainer) {
+                this.IframeContainer = ''
+            }
+            break;
+        case 'close_continue':
+            for (var i = 0; i < elements.length; i++) { elements[i].style.display = 'none' }
+            
+            var elem = document.getElementById("iframe-container");
+            elem.parentNode.removeChild(elem);
+            
+            setTimeout(function() {
+                    if (this.IframeContainer) {
+                        this.IframeContainer = '';
+                    }
+                    var message = datos.reply;
+    
+                    let msgObject = ''
+                    if(datos.operator_type=='qrcode')
+                    {
+                        msgObject = {
+                            'idBotVersion': this.BotVersionId,
+                            'idBot': this.BotId,
+                            'object': 'page',
+                            'entry': [{
+                                'messaging': [{
+                                    'sender': { 'id': this.SenderId },
+                                    'recipient': { 'id': this.BaseUrl },
+                                    'message': {
+                                        'text': message,
+                                        'type':datos.type
+                                    }
+                                }]
+                            }]
+                        };
+                        
+                    }
+                    else if(datos.operator_type=='calendar')
+                    {
+                        msgObject = {
+                            'idBotVersion': this.BotVersionId,
+                            'idBot': this.BotId,
+                            'object': 'page',
+                            'entry': [{
+                                'messaging': [{
+                                    'sender': { 'id': this.SenderId },
+                                    'recipient': { 'id': this.BaseUrl },
+                                    'message': {
+                                        'text': message,
+                                        'type':datos.type,
+                                        'data_dict':datos.data_dict
+                                    }
+                                }]
+                            }]
+                        };
+                    }
+                    else if(datos.operator_type=='location')
+                    {
+    
+                        msgObject = {
+                            'idBotVersion': this.BotVersionId,
+                            'idBot': this.BotId,
+                            'object': 'page',
+                            'entry': [{
+                                'messaging': [{
+                                    'sender': { 'id': this.SenderId },
+                                    'recipient': { 'id': this.BaseUrl },
+                                    'message': {
+                                        'text':  message,
+                                        'item_type': datos.type,
+                                        'location': datos.location 
+                                      }
+                                }]
+                            }]
+                        };
+                
+                    }
+                    else if(datos.operator_type=='catalog')
+                    {
+                        msgObject = {
+                            'idBotVersion': this.BotVersionId,
+                            'idBot': this.BotId,
+                            'object': 'page',
+                            'entry': [{
+                                'messaging': [{
+                                    'sender': { 'id': this.SenderId },
+                                    'recipient': { 'id': this.BaseUrl },
+                                    'message': {
+                                        'text': message,
+                                        'type':datos.type,
+                                        'data_dict':datos.data_dict
+                                    }
+                                }]
+                            }]
+                        };
+                    }
+                    this.sendPlainMessage(message,msgObject);
+ 
+                }.bind(this),
+                500
+            );
+            break;
+        default:
+            break;
+    }
+}
+
+ChatBot.prototype.collapse = function(element, event) {
+    if (event == 'hide') {
+        element.style.display = 'none';
+    } else if (event == 'show') {
+        element.style.display = 'block';
+    }
+}
+
+
+ChatBot.prototype.SendInitialStep = function(Params) {
+    this.InitialStepSent = true;
+    if (Params.Initial_Step != undefined) {
+        var avatar_url = this.BotHost + '/api/bot/icon/' + this.BotId;
+        if (this.IconStartChat) {
+            avatar_url = this.IconStartChat;
+        }
+        document.getElementById("bot-avatar-picture").src = avatar_url;
+        var message = Params.Initial_Step;
+        var msgObject = {
+            'idBotVersion': this.BotVersionId,
+            'idBot': this.BotId,
+            'object': 'page',
+            'entry': [{
+                'messaging': [{
+                    'sender': {
+                        'id': this.SenderId
+                    },
+                    'recipient': {
+                        'id': this.BaseUrl
+                    },
+                    'message': {
+                        'text': message
+                    }
+                }]
+            }]
+        };
+
+        this.enviarMensaje(msgObject);
+    } else {
+        this.collapse(this.Element.querySelector('.right-buttons'), 'show');
+    }
+}
+
+ChatBot.prototype.sendPlainMessage = function(message,msgObjectNew) {
+    
+    let msgObject = '';
+
+    if(!message)
+         message = this.MsgBox.value
+
+    if(!msgObjectNew)
+    {
+        msgObject = {
+            'idBotVersion': this.BotVersionId,
+            'idBot': this.BotId,
+            'object': 'page',
+            'entry': [{
+                'messaging': [{
+                    'sender': { 'id': this.SenderId },
+                    'recipient': { 'id': this.BaseUrl },
+                    'message': {
+                        'text':  this.MsgBox.value
+                    }
+                }]
+            }]
+        };
+    }
+    else
+        msgObject=msgObjectNew;
+    
+
+    var moment = getTime();
+   
+    this.printMessage(moment, message, 'right');
+    this.enviarMensaje(msgObject);
+}
+function stripHTML(html) {
+    // Crea un elemento div temporal y asigna la cadena HTML
+    var doc = new DOMParser().parseFromString(html, 'text/html');
+    
+    // Obtiene el texto sin etiquetas HTML
+    var plainText = doc.body.textContent || "";
+    
+    // Retorna el texto limpio
+    return plainText;
+}
+
+ChatBot.prototype.printMessage = function(moment, msg, side) {
+    var html = '';
+    var a = decodeURIComponent(msg.toString().replace(/%/g, 'Ç'));
+    msg = a.replace(/Ç/g, '%');
+    if (msg) {
+        var r = decodeURIComponent(msg.toString().replace(/%/g, 'Ç'));
+        msg = r.replace(/Ç/g, '%');
+        if (side == 'right') {
+            //Mensaje del user
+            //Replace \n por br para interpretar el salto de linea
+            var re = /\n/g;
+            var msg = stripHTML(msg).replace(re, '<br>');
+            html = '<div class="chat-message ' + side + ' clearfix"><div class="chat-message-content clearfix" style="background:' + this.Botfondo_globo_user + ';color:' + this.Bottext_user_color_glob + '"><p class="msg-text msg-user">' + msg + '</p></div><div class="datetime-user"><span class="chat-time">' + moment + '</span></div></div>';
+            // Limpiar campo input
+            if(this.MsgBox)
+                this.MsgBox.value = ''
+        } else {
+            //Mensaje del bot
+            //Replace \n por br para interpretar el salto de linea
+            var re = /\n/g;
+            var msg = msg.replace(re, '<br>');
+            html = '<div class="chat-message ' + side + ' clearfix"><div style="text-align: left;margin-left: -25px;"><div class="body-chat_avatar-img">' + this.iconImg.outerHTML + '</div></div><div class="chat-message-title">' + this.BotName + '</div><div class="chat-message-content clearfix" style="background:' + this.Botfondo_globo_bot + ';color:' + this.Bottext_bot_color_glob + ';margin-left: 20px;margin-top: -15px;"><p class="msg-text msg-bot">' + msg + '</p></div><span class="chat-time">' + moment + '</span></div>';
+            html = linkifyHtml(html)
+        }
+        /*NEW: intelligent link recognition*/
+        html = linkifyHtml(html)
+        if(!this.ChatHistory)
+            this.ChatHistory = document.getElementsByClassName('chat-history')
+
+        this.ChatHistory.innerHTML = this.ChatHistory.innerHTML + html
+        var a = document.getElementsByClassName('linkified');
+        colorLink(a);
+        var historyHeight = this.ChatHistory.scrollHeight;
+
+        if (detectIE()) {
+            this.ChatHistory.scrollTop = historyHeight;
+        } else {
+            this.ChatHistory.scrollTo({ top: historyHeight, left: 0, behavior: 'smooth' });
+        }
+
+    }
+}
+
+ChatBot.prototype.printUploadFile = function(moment, upload_text, quickReplies) {
+    var ac = decodeURIComponent(upload_text.toString().replace(/%/g, 'Ç'));
+    upload_text = ac.replace(/Ç/g, '%');
+
+    var b = decodeURIComponent(quickReplies.title.toString().replace(/%/g, 'Ç'));
+    quickReplies.title = b.replace(/Ç/g, '%');
+    var max_file_size = bytesToSize(this.BotChatFileSize);
+
+    //OJOOOO ACÁ MODIFICAR PARA QUE DESDE BACKEND SE ENVIEN LAS EXTENSIONES QUE SE CONFIGURARON Y VALIDARLAS
+    //var button_file = '<input type="file" enctype="multipart/form-data" accept="image/png, image/jpeg" name="upload_file" id="upload_file" class="inputfile btn-inputfile"  method="post" upload-payload="File_Uploaded" style="display:none"/><label id= "upload_file_label" for="upload_file" style="width:100%;display:flex;align-items:center;justify-content:center"><img class="img-upload-file" src="' + this.BotHost + '/botai/static/img/upload_file_chat.png"></label>'
+    
+    var button_file = '<input type="file" enctype="multipart/form-data" name="upload_file" id="upload_file" class="inputfile btn-inputfile"  method="post" upload-payload="File_Uploaded" style="display:none"/><label id= "upload_file_label" for="upload_file" style="width:100%;display:flex;align-items:center;justify-content:center"><img class="img-upload-file" src="' + this.BotHost + '/botai/static/img/upload_file_chat.png"></label>'
+    
+    var upload_file = '<div class="clearfix upload_file_class"><div action="/upload/image" class="uploadFileColor clearfix" style="background:' + this.Botfondo_globo_bot + ';color:' + this.Bottext_bot_color_glob + '">' + button_file + '</div><div class="max-size-file"><span>Tamaño m&aacute;ximo permitido: ' + max_file_size + '</span></div></div>'
+    var itemsArrayString = '<button  style="border-color:' + this.border_item + ';color:' + this.font_border_item + ';background:' + this.background_item + ' " class="btn btn-xs btn-quickreply-upload" data-payload="' + quickReplies.payload + '" data-title="' + quickReplies.title + '">' + quickReplies.title + '</button>'
+    var quickRepliesHtml = '<div class="quickRepliesContainer" style="display:flex;justify-content: center;">' + itemsArrayString + '</div></div>'
+    
+    var messageHtml = '<div class="chat-message left clearfix"><div style="text-align: left;margin-left: -25px;"><div class="body-chat_avatar-img">' + this.iconImg.outerHTML + '</div></div><div class="chat-message-title">' + this.BotName + '</div><div class="chat-message-content clearfix" style="background:' + this.Botfondo_globo_bot + ';color:' + this.Bottext_bot_color_glob + ';margin-left: 20px;margin-top: -15px;"><p class="msg-text msg-bot">' + upload_text + '</p>' + upload_file + '' + quickRepliesHtml + '<span class="chat-time">' + moment + '</span></div></div>'
+        /*NEW: intelligent link recognition*/
+    messageHtml = linkifyHtml(messageHtml)
+    this.ChatHistory.innerHTML = this.ChatHistory.innerHTML + messageHtml
+    var a = document.getElementsByClassName('linkified');
+    colorLink(a);
+    var historyHeight = this.Element.querySelector('.chat-history').scrollHeight;
+    var edge = navigator.userAgent.indexOf('Edge/') > -1;
+    if (edge) {
+        this.ChatHistory.scrollTop = historyHeight;
+    } else {
+        this.ChatHistory.scroll({ top: historyHeight, left: 0, behavior: 'smooth' });
+    }
+
+    this.MsgBox.value = ''
+    this.Element.querySelector('.btn-inputfile').onchange = function(cambio) {
+        const momentBot = getTime();
+        this.ShowSendFile(cambio, momentBot, this.ChatHistory.querySelector('#upload_file'))
+    }.bind(this);
+
+    var sendUploadQuickreply = this.Element.querySelectorAll('.btn-quickreply-upload');
+    Array.prototype.slice.call(sendUploadQuickreply).forEach(function(e) {
+        e.onclick = function() {
+            this.sendUploadQuickreply(e)
+        }.bind(this);
+    }.bind(this));
+}
+
+ChatBot.prototype.ShowSendFile = function(data_file, moment, boton) {
+    var payload = boton.getAttribute('upload-payload')
+    if (this.ChatHistory.querySelector('.upload_file_class')) {
+        this.ChatHistory.querySelector('.upload_file_class').remove()
+    }
+    
+    const file = data_file.target.files[0];
+    const maxFileSize = this.BotChatFileSize || 10 * 1024 * 1024; // 10MB por defecto
+    
+    // Validar tamaño del archivo
+    if (file.size > maxFileSize) {
+        alert('El archivo es demasiado grande. Tamaño máximo permitido: ' + bytesToSize(maxFileSize));
+        return;
+    }
+    
+    var new_data_file = data_file.target.value.split('\\').pop()
+    var upload_file = '';
+    this.ChatHistory.innerHTML = this.ChatHistory.innerHTML + upload_file;
+    
+    const ext = data_file.target.value.substring(data_file.target.value.lastIndexOf('.') + 1, data_file.target.value.length);
+    let ultimo = data_file.target.value.lastIndexOf('\\');
+    if(ultimo==-1)
+        ultimo = data_file.target.value.lastIndexOf('/');
+    const name = data_file.target.value.substring(ultimo+1, data_file.target.value.length);
+    
+    // Para archivos grandes, usar FormData en lugar de ArrayBuffer
+    if (file.size > 5 * 1024 * 1024) { // 5MB
+        this.sendLargeFile(file, ext, name, payload, moment, new_data_file);
+    } else {
+        this.sendSmallFile(file, ext, name, payload, moment, new_data_file);
+    }
+}
+
+ChatBot.prototype.sendLargeFile = function(file, ext, name, payload, moment, new_data_file) {
+    // Para archivos grandes, enviar usando FormData sin cargar en memoria
+    const formData = new FormData();
+    formData.append('multimedia', file);
+    
+    // Mostrar preview del archivo
+    const url = URL.createObjectURL(file);
+    this.printImgLink(moment, url, ext, name);
+    
+    // Enviar archivo usando fetch
+    fetch(this.BotHost + '/api/bot/upload_multimedia/', {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.multimedia) {
+            // Enviar mensaje con la URL del archivo subido
+            var msgObject = {
+                'idBotVersion': this.BotVersionId,
+                'idBot': this.BotId,
+                'object': 'page',
+                'entry': [{
+                    'messaging': [{
+                        'sender': { 'id': this.SenderId },
+                        'recipient': { 'id': this.BaseUrl },
+                        'message': {
+                            'upload_file': {
+                                'file_name': file.name,
+                                'file_extension': ext,
+                                'data_file': 'None',
+                                'upload_file_url': data.multimedia,
+                                'payload': payload,
+                                'file_size': file.size
+                            },
+                            'text': new_data_file
+                        }
+                    }]
+                }]
+            };
+            this.enviarMensaje(msgObject);
+        }
+    })
+    .catch(error => {
+        console.error('Error uploading large file:', error);
+        alert('Error al subir el archivo. Intenta con un archivo más pequeño.');
+    });
+}
+
+ChatBot.prototype.sendSmallFile = function(file, ext, name, payload, moment, new_data_file) {
+    var reader = new FileReader();
+    
+    reader.onloadend = function(event) {
+        const mimeType = file.type || 'application/octet-stream';
+        const blob = new Blob([reader.result], {type: mimeType});
+        const url = URL.createObjectURL(blob);
+        this.printImgLink(moment, url, ext, name);
+    }.bind(this);
+    
+    reader.onload = function() {
+        try {
+            // Usar chunks más pequeños para evitar problemas de memoria
+            const chunkSize = 1024; // 1KB chunks
+            const dataURL = new Uint8Array(reader.result);
+            const final_data = [];
+            
+            // Procesar en chunks para evitar bloquear el hilo principal
+            let i = 0;
+            const processChunk = () => {
+                const end = Math.min(i + chunkSize, dataURL.length);
+                for (; i < end; i++) {
+                    final_data.push(dataURL[i]);
+                }
+                
+                if (i < dataURL.length) {
+                    // Usar setTimeout para no bloquear el hilo
+                    setTimeout(processChunk, 0);
+                } else {
+                    // Enviar cuando termine de procesar
+                    this.sendFileData(final_data, file, ext, payload, new_data_file);
+                }
+            }
+            
+            processChunk();
+        } catch (error) {
+            console.error('Error processing file:', error);
+            alert('Error al procesar el archivo. El archivo puede ser demasiado grande.');
+        }
+    }.bind(this);
+    
+    reader.onerror = function() {
+        console.error('Error reading file');
+        alert('Error al leer el archivo.');
+    };
+    
+    reader.readAsArrayBuffer(file);
+}
+
+ChatBot.prototype.sendFileData = function(final_data, file, ext, payload, new_data_file) {
+    var msgObject = {
+        'idBotVersion': this.BotVersionId,
+        'idBot': this.BotId,
+        'object': 'page',
+        'entry': [{
+            'messaging': [{
+                'sender': { 'id': this.SenderId },
+                'recipient': { 'id': this.BaseUrl },
+                'message': {
+                    'upload_file': {
+                        'file_name': file.name,
+                        'file_extension': ext,
+                        'data_file': final_data,
+                        'upload_file_url':'None',
+                        'payload': payload,
+                        'file_size': file.size
+                    },
+                    'text': new_data_file
+                }
+            }]
+        }]
+    };
+    
+    this.enviarMensaje(msgObject);
+}
+
+
+ChatBot.prototype.printWebView = function(moment, mesagge, url,type,config) {
+    var ac = decodeURIComponent(mesagge.toString().replace(/%/g, 'Ç'));
+    mesagge = ac.replace(/Ç/g, '%');
+    var messageHtml = '<div class="chat-message webViewColor left clearfix" ><div style="text-align: left;margin-left: -25px;"><div class="body-chat_avatar-img">' + this.iconImg.outerHTML + '</div></div><div class="chat-message-title">' + this.BotName + '</div><div class="chat-message-content clearfix" style="background:' + this.Botfondo_globo_bot + ';color:' + this.Bottext_bot_color_glob + ';margin-left: 20px;margin-top: -15px;"><p>' + mesagge + '</p></div><span class="chat-time">' + moment + '</span></div>'
+        /*NEW: intelligent link recognition*/
+    messageHtml = linkifyHtml(messageHtml)
+    this.ChatHistory.innerHTML = this.ChatHistory.innerHTML + messageHtml
+    if (url.includes('http')) {
+        var webView='';
+        if(type=='catalog' ||type=='calendar' ||type=='qrcode' || (type=='webview' && config == false))
+            webView = '<div id="iframe-container" class="iframe-container-class"><iframe  allow="geolocation; microphone; camera; midi; encrypted-media;" id="iframeView" src="' + url + '" frameborder="0" class="webViewIframe" allowfullscreen></iframe></div>';
+        else if(type=='file')
+            webView = '<div id="iframe-container" class="iframe-container-class"><button id="btn-close-webView1" class="btn over_iframe_button"  style="color:white;" >X</button><iframe  allow="geolocation; microphone; camera; midi; encrypted-media;" className="webViewIframe" width="100%" height="600" frameborder="0" allowfullscreen src={`https://docs.google.com/gview?url=' + url + '"&embedded=true`}></iframe></div>';
+        else
+            webView = '<div id="iframe-container" class="iframe-container-class"><button id="btn-close-webView1" class="btn over_iframe_button"  style="color:white;" >X</button><iframe   allow="geolocation; microphone; camera; midi; encrypted-media;" id="iframeView" src="' + url + '" frameborder="0" class="webViewIframe" allowfullscreen></iframe></div>';
+
+        //var webView ='<object type="text/html" data="' + url + ' style="width:100%; height:100%"><p>backup content</p></object>';
+        this.ChatHistory.innerHTML = this.ChatHistory.innerHTML + webView;
+    } else {
+        var webView = '<div id="iframe-container"  allow="geolocation; microphone; camera; midi; encrypted-media;" class="iframe-container-class"><button id="btn-close-webView2" class="btn over_iframe_button"  style="color:white;" >X</button><iframe  allow="geolocation; microphone; camera; midi; encrypted-media;" id="iframeView" src="https://' + url + '/' + this.SessionId + '/' + this.SenderId + '" frameborder="0" class="webViewIframe" allowfullscreen></iframe></div>';
+        this.ChatHistory.innerHTML = this.ChatHistory.innerHTML + webView;
+    }
+
+    this.IframeContainer = this.ChatHistory.querySelector('#iframe-container')
+    this.IframeBot = this.ChatHistory.querySelector('#iframeView')
+
+    if(type=='catalog'||type=='calendar'||type=='location'||type=='qrcode')
+        this.IframeBot.contentWindow.configCalendar = config;
+
+    var over_iframe_button = this.Element.querySelectorAll('.over_iframe_button');
+    Array.prototype.slice.call(over_iframe_button).forEach(function(e) {
+        e.onclick = function() {
+            this.closeWebView(type);
+        }.bind(this);
+    }.bind(this));
+
+}
+
+ChatBot.prototype.getBotConfig = function() {
+    var msgObject = {
+        'config': 'True',
+        'idBot': this.BotId,
+        'idBotVersion': this.BotVersionId,
+        'remote_session_id': this.RemoteSessionId,
+        'user_vars': this.UserVars,
+        'sender_id': this.SenderId !=undefined?this.SenderId:"",
+        'webclient_requesting': window.location.origin
+    }
+    this.enviarMensaje(msgObject);
+}
+
+ChatBot.prototype.getSocketConfg = function() {
+    var msgObject = {
+        'config_socket': 'True',
+        'idBot': this.BotId,
+        'idBotVersion': this.BotVersionId,
+        'user_vars': this.UserVars,
+        'sender_id': this.SenderId,
+        'webclient_requesting': window.location.origin
+    };
+
+    this.enviarMensaje(msgObject);
+
+    this.BaseImg.style.display = 'none';
+}
+
+function getIp(url, th) {
+
+    var request = new XMLHttpRequest();
+    
+    this_ = th;
+    request.onreadystatechange = function() {
+    if (request.readyState == 4 && request.status == 200) {
+        var data = request.responseText;
+        
+        try {
+            if(!this_.UserVars || this_.UserVars == [] || this_.UserVars == {} || this_.UserVars.length == 0)
+                this_.UserVars = {'ip_client':JSON.parse(data).ip}
+            else
+                this_.UserVars.ip_client = JSON.parse(data).ip;
+            //console.log("DATA A ENVIAR",this_.UserVars)
+            //this_.enviarMensaje(dataSend);
+            //this_.SocketWeb.send(dataSend)
+                
+            } catch (error) {
+                console.log('Error al obtener IP: ', error.message);
+            }
+    }
+    };
+
+    request.open("GET", url);
+    request.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
+//    request.setRequestHeader("Authorization", 'Token 2c5d5d20704a7c53ea295f7511ebed7acc36e07a' );
+    request.send();
+
+}
+
+ChatBot.prototype.get_last_mesj = function() {
+    var msgObject = {
+        'get_last_msj': 'True',
+        'idBot': this.BotId,
+        'idBotVersion': this.BotVersionId,
+        'sender_id': this.SenderId,
+        'webclient_requesting': window.location.origin
+    }
+    this.enviarMensaje(msgObject);
+}
+
+ChatBot.prototype.sendTimeoutMessage = function(action) {
+    var msgObject = {
+            'idBotVersion': this.BotVersionId,
+            'idBot': this.BotId,
+            'object': 'timeout',
+            'payload': action,
+            'sender_id': this.SenderId,
+            'recipient': this.BaseUrl
+        }
+        // this.printMessage(moment,message,'right');
+    this.enviarMensaje(msgObject);
+}
+
+ChatBot.prototype.SocketReceivedMessage = async function(received_message) {
+
+    
+    if(this.SocketWeb.key)
+    {
+        try{
+            const msg = received_message.data.split(":");
+            const nonce = nacl.util.decodeBase64(msg[0]);
+            const encrypted = nacl.util.decodeBase64(msg[1]);
+        
+            const secretKey = window.buffer.Buffer.from(this.SocketWeb.key, 'utf8')
+        
+            const decrypted = nacl.secretbox.open(encrypted, nonce, secretKey);
+            
+            received_message.data = nacl.util.encodeUTF8(decrypted);
+            
+        }catch(error){
+            //console.log("Mensaje no encriptado: ",received_message.data);
+            if(!JSON.parse(received_message.data).config)
+            console.log("Error: ",error);
+        }
+    }
+
+
+    this.last_msj = JSON.parse(received_message.data);
+    var rec_msg = JSON.parse(received_message.data);
+    var momentBot = getTime();
+    if ('config' in rec_msg) {
+        if(!this.SocketWeb.key && rec_msg.config.secret_key)
+            this.SocketWeb.key = rec_msg.config.secret_key;
+        if (this.config == false) {
+            this.config = true
+            this.applyConfiguration(rec_msg.config,false)
+            if ( (/Mobi/.test(navigator.userAgent) && rec_msg.config.BotShowWindowMovil == 1 ) || rec_msg.config.BotShowWindow == 1) 
+            {
+                this.SendInitialStep(this.Params)
+            } 
+            // else {
+            //     this.collapse(this.Element.querySelector('.right-buttons'), 'show');
+            // }
+        }
+
+    } else if ('admin_notification' in rec_msg) {
+        //Se abre el chat para mostrar la nueva notificacion, en caso que este esté cerrado
+        this.collapse(this.Element.querySelector('.right-buttons'), 'hide');
+        this.collapse(this.Element.querySelector('.chat-container'), 'show');
+        if (this.ChatHistory.querySelector('.typing')) {
+            this.ChatHistory.querySelector('.typing').remove()
+        }
+        if (rec_msg.type == "buttons") {
+            this.printAdminButtons(momentBot, rec_msg.message.attachment.payload.text, rec_msg.message.attachment.payload.buttons)
+        } else {
+            this.printAdminMessage(momentBot, rec_msg.message.text, 'left')
+        }
+    } else if ('last_messages' in rec_msg) {
+        if(this.BotId!='1122' && this.BotVersionId!='1114')
+            await this.PrintLastMSJ(rec_msg)
+    } else {
+        if (this.timer != null) {
+            clearTimeout(this.timer);
+            this.timer = null;
+        }
+
+        
+        //configuracion del avatar            
+        if ('message' in rec_msg) {
+            var avatar_url = this.BotHost + '/api/bot/icon/' + this.BotId;
+            if ('avatar_url' in rec_msg.message) {
+                avatar_url = rec_msg.message.avatar_url;
+            }
+            document.getElementById("bot-avatar-picture").src = avatar_url;
+        }
+
+        // this.iconImg.src          = avatar_url;
+
+        if ('timeout' in rec_msg && rec_msg.timeout.seconds > 0) {
+            this.timer = setTimeout(function() {
+                let action = rec_msg.timeout.action;
+
+                
+                let existe = action.indexOf('First');
+                if(existe==0){
+                    action = action.substring(action.indexOf('y') + 2, action.length);
+                }
+                else
+                {
+                    existe = action.indexOf('paso-');
+                    if(existe==0){
+                        action = action.substring(action.indexOf(']') + 1, action.length);
+                    }
+                }
+
+                this.sendTimeoutMessage(action)
+            }.bind(this), rec_msg.timeout.seconds * 1000)
+        }
+        //Se abre el chat para mostrar el nuevo mensaje, en caso que este esté cerrado
+        this.collapse(this.Element.querySelector('.right-buttons'), 'hide');
+        this.collapse(this.Element.querySelector('.chat-container'), 'show');
+
+        if('switch_to_agent' in rec_msg)
+        {
+            
+            if(rec_msg.switch_to_agent==true)
+            {
+                window.localStorage.setItem('switch_to_agent','true');
+                //document.getElementById('btn-button-file').style.backgroundColor = 'rgb(146, 146, 146)';
+                // document.getElementById('upload_file_user').disabled = false;//config.Botback_color_btn_send;
+                // document.getElementById('btn-button-file').style.display = 'flex';//config.Botback_color_btn_send;
+            }
+            else
+            {
+                window.localStorage.setItem('switch_to_agent','false');
+                //document.getElementById('btn-button-file').style.backgroundColor =  'rgb(238, 238, 238)';
+                // document.getElementById('upload_file_user').disabled = true;//config.Botback_color_btn_send;
+                // document.getElementById('btn-button-file').style.display = 'none';//config.Botback_color_btn_send;
+            }
+            
+        }
+        if( window.localStorage && window.localStorage.getItem('switch_to_agent')&& window.localStorage.getItem('switch_to_agent')=='true')
+        {
+            document.getElementById('upload_file_user').disabled = false;//config.Botback_color_btn_send;
+            document.getElementById('btn-button-file').style.display = 'flex';//config.Botback_color_btn_send;
+        }
+        else
+        {
+            document.getElementById('upload_file_user').disabled = true;//config.Botback_color_btn_send;
+            document.getElementById('btn-button-file').style.display = 'none';//config.Botback_color_btn_send;
+        }
+
+        /*El sistema puede realizar accione de marcar leidos y enviar mensajes de escribiendo*/
+        if ('sender_action' in rec_msg) {
+            switch (rec_msg.sender_action) {
+                case 'mark_seen':
+                    this.printMarkSeen(momentBot)
+                    break;
+                case 'typing_on':
+                    this.printIsTyping()
+                    break;
+            }
+            /*El sistema recibe la instrucción de enviar un adjunto*/
+        } else if ('attachment' in rec_msg.message) {
+            if (this.ChatHistory.querySelector('.typing')) {
+                this.ChatHistory.querySelector('.typing').remove()
+            }
+            if (this.EnableInputChat === true)
+                document.getElementById("msgBox_input").readOnly = true;
+            switch (rec_msg.message.attachment.payload.template_type) {
+                /*Puede ser un boton o un carrusel*/
+                case 'generic':
+                    //GENERIC
+                    this.printGenericCarousel(momentBot, rec_msg.message.attachment.payload.elements, rec_msg.message.text)
+                    break;
+                case 'button':
+                    //BUTTONS
+                    this.printButtons(momentBot, rec_msg.message.attachment.payload.text, rec_msg.message.attachment.payload.buttons)
+                    break;
+            }
+            /*El sistema recibe que debe enviar un quick_replies*/
+        } else if ('quick_replies' in rec_msg.message) {
+            //QUICKREPLIES
+            if (this.EnableInputChat === true)
+                document.getElementById("msgBox_input").readOnly = true;
+            if (this.ChatHistory.querySelector('.typing')) {
+                this.ChatHistory.querySelector('.typing').remove()
+            }
+            this.printQuickReplies(momentBot, rec_msg.message.text, rec_msg.message.quick_replies)
+                /*El sistema detecta que se va a recibir un archivo*/
+        } else if ('upload_text' in rec_msg.message) {
+            //UPLOAD FILES
+            if (this.EnableInputChat === true)
+                document.getElementById("msgBox_input").readOnly = true;
+            if (this.ChatHistory.querySelector('.typing')) {
+                this.ChatHistory.querySelector('.typing').remove()
+            }
+            this.printUploadFile(momentBot, rec_msg.message.upload_text, rec_msg.message.quick_replies_upload)
+                /*El sistema no recibió ninguna de los otras configuraciones,*/
+                /*entonces determina que es un mensaje plano*/
+        } else if ('webview' in rec_msg.message) {
+            document.getElementById("msgBox_input").readOnly = false;
+            if (this.ChatHistory.querySelector('.typing')) {
+                this.ChatHistory.querySelector('.typing').remove()
+            }
+            this.printWebView(momentBot, rec_msg.message.text, rec_msg.message.webview,'webview',rec_msg.message.close_button)
+        }else if ('calendar' in rec_msg.message) {
+            document.getElementById("msgBox_input").readOnly = false;
+            if (this.ChatHistory.querySelector('.typing')) {
+                this.ChatHistory.querySelector('.typing').remove()
+            }
+            this.printWebView(momentBot, rec_msg.message.text, rec_msg.message.calendar,'calendar',rec_msg.message.config/*rec_msg.message.type*/)
+        }else if ('catalog' in rec_msg.message) {
+            document.getElementById("msgBox_input").readOnly = false;
+            if (this.ChatHistory.querySelector('.typing')) {
+                this.ChatHistory.querySelector('.typing').remove()
+            }
+            this.printWebView(momentBot, rec_msg.message.text, rec_msg.message.catalog,'catalog',rec_msg.message.config/*rec_msg.message.type*/)
+        }
+        else if ('qrcode' in rec_msg.message) {
+            document.getElementById("msgBox_input").readOnly = false;
+            if (this.ChatHistory.querySelector('.typing')) {
+                this.ChatHistory.querySelector('.typing').remove()
+            }
+            this.printWebView(momentBot, rec_msg.message.text, rec_msg.message.qrcode,'qrcode',rec_msg.message.config/*rec_msg.message.type*/)
+        }
+        else if (rec_msg.message.type && rec_msg.message.type =='location' ) {
+            document.getElementById("msgBox_input").readOnly = false;
+            if (this.ChatHistory.querySelector('.typing')) {
+                this.ChatHistory.querySelector('.typing').remove()
+            }
+
+            this.printMessage(momentBot, rec_msg.message.text, 'left');
+
+            if(rec_msg.message.config.item_type=='city_location')
+            {
+                
+            }
+            else if(rec_msg.message.config.item_type=='capture_location'||rec_msg.message.config.item_type=='closest_location')
+                getLocationCoordinates(null,null,rec_msg.message.config,this);
+            else
+                this.printWebView(momentBot, rec_msg.message.text, rec_msg.message.location,'location',rec_msg.message.config/*rec_msg.message.type*/)
+
+         /*   let bottom =[{
+                payload: "right-27191",
+                target_url: "external",
+                title: rec_msg.message.text,
+                type: "location",
+                url: ""
+            }]
+
+            this.printButtons(momentBot, rec_msg.message.text, rec_msg.message.attachment.payload.buttons)
+            //this.printWebView(momentBot, rec_msg.message.text, rec_msg.message.location,'location',rec_msg.message.config/*rec_msg.message.type* /)
+        */
+        }   
+        else if ('url' in rec_msg.message){
+            document.getElementById("msgBox_input").readOnly = false;
+            if (this.ChatHistory.querySelector('.typing')) {
+                this.ChatHistory.querySelector('.typing').remove()
+            }
+            const url = rec_msg.message.url;
+            const ext = url.substring(url.lastIndexOf('.')+1, url.length );
+
+            if(url.lastIndexOf('.'))
+            {
+                this.printImgLink(momentBot, rec_msg.message.url)
+            }
+            else{
+                //URL.createObjectURL(file)
+                this.printImg(momentBot, rec_msg.message.url)
+            }
+                
+            
+        } else if ('type' in rec_msg.message && rec_msg.message.type!='text' ){
+
+            document.getElementById("msgBox_input").readOnly = false;
+            if (this.ChatHistory.querySelector('.typing')) {
+                this.ChatHistory.querySelector('.typing').remove()
+            }
+           
+            this.printImgLink(momentBot, rec_msg.message.text)   
+            
+
+        }else {
+            //PLAINMESSAGE
+            document.getElementById("msgBox_input").readOnly = false;
+
+            if (this.ChatHistory.querySelector('.typing')) {
+                this.ChatHistory.querySelector('.typing').remove()
+            }
+            this.printMessage(momentBot, rec_msg.message.text, 'left')
+        }
+    }
+}
+
+// functions prints
+ChatBot.prototype.printAdminButtons = function(moment, text, buttons) {
+    var itemsArrayString = ''
+    var active = 'active'
+    buttonsArrayString = '';
+    var r = decodeURIComponent(text.toString().replace(/%/g, 'Ç'));
+    text = r.replace(/Ç/g, '%');
+    for (var button in buttons) {
+        var r = decodeURIComponent(buttons[button].title.toString().replace(/%/g, 'Ç'));
+        buttons[button].title = r.replace(/Ç/g, '%');
+        switch (buttons[button].type) {
+            case 'postback':
+                buttonsArrayString += '<button  style="border-color:' + this.border_item + ';color:' + this.font_border_item + ';background:' + this.background_item + ' " class="btn btn-postback" data-payload="' + buttons[button].payload + '" data-title="' + buttons[button].title + '">' + buttons[button].title + '</button>';
+                break;
+            case 'web_url':
+                if (buttons[button].url.includes('http') == false) {
+                    buttons[button].url = 'http://' + button.url
+                }
+                if (buttons[button].target_url == 'local') {
+                    buttonsArrayString += '<a style="border-color:' + this.border_item + ';color:' + this.font_border_item + ';background:' + this.background_item + ' " class="btn btn-link" href="' + buttons[button].url + '" >' + buttons[button].title + '</a>';
+                } else {
+                    buttonsArrayString += '<a style="border-color:' + this.border_item + ';color:' + this.font_border_item + ';background:' + this.background_item + ' " class="btn btn-link" href="' + buttons[button].url + '" target="_blank">' + buttons[button].title + '</a>';
+                }
+
+                break;
+        }
+    }
+    var buttonsHtml = '<div class="buttonsContainer" >' + buttonsArrayString + '</div></div>'
+    var messageHtml = '<div class="chat-message left clearfix"><span class="chat-time">' + moment + '</span><br><div class="chat-message-content clearfix"><p class="msg-text" style="color: #d65412 !important;">' + text + '</p>' + buttonsHtml + '</div></div>'
+        /*NEW: intelligent link recognition*/
+    messageHtml = linkifyHtml(messageHtml)
+    this.ChatHistory.innerHTML = this.ChatHistory.innerHTML + messageHtml
+    var historyHeight = this.ChatHistory.scrollHeight;
+    var btnPostback = this.Element.querySelectorAll('.btn-postback');
+    Array.prototype.slice.call(btnPostback).forEach(function(e) {
+        e.onclick = function() {
+            this.sendPostback(e)
+        }.bind(this);
+    }.bind(this));
+
+    if (detectIE()) {
+        this.ChatHistory.scrollTop = historyHeight;
+    } else {
+        this.ChatHistory.scroll({ top: historyHeight, left: 0, behavior: 'smooth' });
+    }
+    // Limpiar campo input
+    // this.MsgBox.value = ''
+
+}
+
+ChatBot.prototype.printAdminMessage = function(moment, msg, side) {
+    var r = decodeURIComponent(msg.toString().replace(/%/g, 'Ç'));
+    msg = r.replace(/Ç/g, '%');
+    var html = '<div class="chat-message ' + side + ' clearfix"><span class="chat-time">' + moment + '</span><br><div class="chat-message-content holaju clearfix"><p class="msg-text" style="color: #d65412 !important;">' + msg + '</p></div></div>';
+    /*NEW: intelligent link recognition*/
+    html = linkifyHtml(html)
+    this.ChatHistory.innerHTML = this.ChatHistory.innerHTML + html
+    var a = document.getElementsByClassName('linkified');
+    colorLink(a);
+    var historyHeight = this.ChatHistory.scrollHeight;
+
+
+
+    if (detectIE()) {
+        this.ChatHistory.scrollTop = historyHeight;
+    } else {
+        this.ChatHistory.scroll({ top: historyHeight, left: 0, behavior: 'smooth' });
+    }
+    // Limpiar campo input
+    // this.MsgBox.value = ''
+}
+
+ChatBot.prototype.PrintLastMSJ = function(rec_msg) {
+    var Chat_Space = this.ChatHistory
+    for (var each in rec_msg.messages) {
+        var this_message = rec_msg.messages[each]
+        if (this_message.interactor == 'transmiter') {
+            let this_data = "";
+            try{
+            
+                this_data = JSON.parse(this_message.data)
+                this_message.message = JSON.parse(this_message.data);
+
+                const momentBot = this_message.moment;//.slice(11, 16)
+                const side = 'rigth'
+       
+            /*El sistema recibe la instrucción de enviar un adjunto*/
+          if ('attachment' in this_message.message) {
+            
+            switch (this_message.message.attachment.payload.template_type) {
+                /*Puede ser un boton o un carrusel*/
+                case 'generic':
+                    //GENERIC
+                    this.printGenericCarousel(momentBot, this_message.message.attachment.payload.elements, this_message.message.text)
+                    break;
+                case 'button':
+                    //BUTTONS
+                    this.printMessage(momentBot, this_message.message.attachment.payload.text, 'left');
+                    //this.printButtons(momentBot, this_message.message.attachment.payload.text, this_message.message.attachment.payload.buttons)
+                    break;
+            }
+            /*El sistema recibe que debe enviar un quick_replies*/
+        } else if ('quick_replies' in this_message.message) {
+            this.printMessage(momentBot, this_message.message.text, 'left');
+            //this.printQuickReplies(momentBot, this_message.message.text, this_message.message.quick_replies)
+                /*El sistema detecta que se va a recibir un archivo*/
+        } else if ('upload_text' in this_message.message) {
+            //UPLOAD FILES
+            this.printMessage(momentBot, this_message.message.upload_text, 'left');
+            //this.printUploadFile(momentBot, this_message.message.upload_text, this_message.message.quick_replies_upload)
+                /*El sistema no recibió ninguna de los otras configuraciones,*/
+                /*entonces determina que es un mensaje plano*/
+        } else if ('webview' in this_message.message) {
+            this.printMessage(momentBot, this_message.message.text+' '+this_message.message.webview, 'left');
+            //this.printWebView(momentBot, this_message.message.text, this_message.message.webview,'webview',this_message.message.close_button)
+        }else if ('calendar' in this_message.message || 'qrcode' in this_message.message  || 'catalog' in this_message.message) {
+            this.printMessage(momentBot, this_message.message.text, 'left');
+           // this.printWebView(momentBot, this_message.message.text, this_message.message.calendar,'calendar',this_message.message.config/*rec_msg.message.type*/)
+        }
+        else if (this_message.message.type && this_message.message.type =='location' ) {
+            console.log('TRANSMITER WEBVIEW ->',his_message.message.text)
+            if(this_message.message.text && this_message.message.text != '')
+                this.printMessage(momentBot, this_message.message.text, 'left');
+
+            if(this_message.message.config.item_type=='city_location')
+            {
+                
+            }
+            else if(this_message.message.config.item_type=='capture_location'||this_message.message.config.item_type=='closest_location')
+                getLocationCoordinates(null,null,this_message.message.config,this);
+            else
+                this.printWebView(momentBot, this_message.message.text, this_message.message.location,'location',this_message.message.config/*rec_msg.message.type*/)
+        }   
+        else if ('url' in this_message.message){
+            
+            const url = this_message.message.url;
+            const ext = url.substring(url.lastIndexOf('.')+1, url.length );
+
+            if(url.lastIndexOf('.'))
+            {
+                this.printImgLink(momentBot, this_message.message.url)
+            }
+            else{
+                //URL.createObjectURL(file)
+                this.printImg(momentBot, this_message.message.url)
+            }
+                
+            
+        } else if ('type' in this_message.message && this_message.message.type!='text' )
+        {
+
+            this.printImgLink(momentBot, this_message.message.text)   
+
+        }else {
+            if(this_message.message.text && this_message.message.text != '')
+                this.printMessage(momentBot, this_message.message.text, 'left')
+        }
+
+
+    }
+    catch (error) {
+        
+        this_data = this_message.data;
+       // console.log('LO QUE VENIA CUANDO ERROR MENSAJE TRANSMITER',this_message.data);
+        var side = 'left'
+        moment = this_message.moment//.slice(11, 16)
+        let html = '';
+        if(this_data.startsWith('http')){
+            this.printImgLink(moment, this_data); 
+            // html = linkifyHtml(html)
+            // var Current_HTML = Chat_Space.innerHTML
+            // Chat_Space.innerHTML = html + Current_HTML
+        }
+        else{
+            var msg = this_data
+                        if(msg && msg != '')
+                this.printMessage(moment, msg, side);
+            /*
+            r = decodeURIComponent(msg.toString().replace(/%/g, 'Ç'));
+            msg = r.replace(/Ç/g, '%');
+            html = '<div class="chat-message ' + side + ' clearfix"><span class="chat-time">' + moment + '</span><br><div class="chat-message-content clearfix"><p class="msg-text">' + msg + '</p></div></div>';
+            */
+        }
+        /*NEW: intelligent link recognition*/
+        
+    }
+           
+        } else if (this_message.interactor == 'receiver') {
+            const side = 'right'
+            let html = '';
+            
+            moment = this_message.moment//.slice(11, 16)
+
+            var msg = this_message.data;
+            if(msg.startsWith('http') || (msg.lastIndexOf('.')!=-1&&msg.lastIndexOf('.com')==-1)){
+
+                let url = msg;
+                let extension  = '';
+                let name = '';
+                if(url.lastIndexOf){
+                    extension = url.substring(url.lastIndexOf('.') + 1, url.length );
+                    let ultimo = url.lastIndexOf('\\');
+                    if(ultimo==-1)
+                        ultimo= url.lastIndexOf('/')
+                    name = url.substring(ultimo + 1, url.length );
+                }            
+                
+                html = this.printImgLink(moment,msg,extension,name)
+
+                // html = linkifyHtml(html)
+                // var Current_HTML = Chat_Space.innerHTML
+                // Chat_Space.innerHTML = html + Current_HTML
+            }
+            else{
+         
+                if(msg && msg != '')
+                this.printMessage(moment, msg, side);
+              
+            }
+             /*NEW: intelligent link recognition*/
+         
+            
+        }
+    }
+    var historyHeight = this.Element.querySelector('.chat-history').scrollHeight;
+
+    var btnPostback = this.Element.querySelectorAll('.btn-postback');
+    Array.prototype.slice.call(btnPostback).forEach(function(e) {
+        e.onclick = function() {
+            this.sendPostback(e)
+        }.bind(this);
+    }.bind(this));
+
+    if (detectIE()) {
+        this.ChatHistory.scrollTop = historyHeight;
+    } else {
+        this.ChatHistory.scroll({ top: historyHeight, left: 0, behavior: 'smooth' });
+    }
+}
+
+ChatBot.prototype.printMarkSeen = function(moment) {
+    if (this.ChatHistory.querySelector('.mark_seen')) {
+        this.ChatHistory.querySelector('.mark_seen').remove()
+    }
+    var this_last = this.ChatHistory.querySelectorAll('.chat-message').length - 1
+    if (this.ChatHistory.querySelectorAll('.chat-message')[this_last] != undefined) {
+        this.ChatHistory.querySelectorAll('.chat-message')[this_last].innerHTML = this.ChatHistory.querySelectorAll('.chat-message')[this_last].innerHTML + '<div class="mark_seen"><img src="https://botai.smartdataautomation.com/botai/static/img/done-all.png" style="height: 10px;width:auto"></div>'
+    }
+}
+
+ChatBot.prototype.printIsTyping = function() {
+    var html = '<div class="chat-message left typing clearfix"><br><img src="https://botai.smartdataautomation.com/botai/static/img/typing.gif" style="height:30px;width:auto"></div>';
+    this.ChatHistory.innerHTML = this.ChatHistory.innerHTML + html
+    var historyHeight = this.ChatHistory.scrollHeight;
+
+    if (detectIE()) {
+        this.ChatHistory.scrollTop = historyHeight;
+    } else {
+        this.ChatHistory.scroll({ top: historyHeight, left: 0, behavior: 'smooth' });
+    }
+
+
+    var avatar_url = this.BotHost + '/api/bot/icon/' + this.BotId;
+    if (this.IconBotTyping) {
+        avatar_url = this.IconBotTyping;
+    }
+    document.getElementById("bot-avatar-picture").src = avatar_url;
+}
+
+ChatBot.prototype.printGenericCarousel = function(moment, elements, message) {
+    var itemsArrayString = ''
+    var active = 'active'
+    var max_elem = elements.length
+    for (var element in elements) // creacion de los botones
+    {
+        var buttonsArrayString = ''
+        var this_element = elements[element]
+        for (var inside in this_element.buttons) {
+            var r = decodeURIComponent(this_element.buttons[inside].title.toString().replace(/%/g, 'Ç'));
+            this_element.buttons[inside].title = r.replace(/Ç/g, '%');
+            // var a = decodeURIComponent(this_element.buttons[inside].payload.toString().replace(/%/g,'Ç'));
+            // this_element.buttons[inside].payload = a.replace(/Ç/g, '%');
+
+            switch (this_element.buttons[inside].type) {
+                case 'postback':
+                    buttonsArrayString += '<button style="border-color:' + this.border_item + ';color:' + this.font_border_item + ';background:' + this.background_item + ' " class="btn btn-postback" data-payload="' + this_element.buttons[inside].payload + '" data-title="' + this_element.buttons[inside].title + '">' + this_element.buttons[inside].title + '</button>';
+                    break;
+                case 'web_url':
+                    buttonsArrayString += '<a style="border-color:' + this.border_item + ';color:' + this.font_border_item + ';background:' + this.background_item + ' " class="btn btn-link" href="' + this_element.buttons[inside].url + '" target="_blank">' + this_element.buttons[inside].title + '</a>';
+                    break;
+            }
+        }
+
+        if (element != 0) { active = '' }
+        var r = decodeURIComponent(this_element.title.toString().replace(/%/g, 'Ç'));
+        this_element.title = r.replace(/Ç/g, '%');
+        var a = decodeURIComponent(this_element.subtitle.toString().replace(/%/g, 'Ç'));
+        this_element.subtitle = a.replace(/Ç/g, '%');
+
+        itemsArrayString += '<div class="mySlides ' + active + '" data-position="' + (parseInt(element) + 1) + '">' +
+            '<div class="numbertext">' + (parseInt(element) + 1) + '/' + max_elem + '</div>' +
+            '<div class="container-img cover-img"> ' +
+            '<img src="' + this_element.image_url + '" /> ' +
+            '</div>' +
+            '<div class="text">' +
+            ' <h1 class="shadow-text" style="color:' + this.Bottext_bot_color_glob + '"> ' + this_element.title + ' </h1>' +
+            '<h2 class="shadow-text" style="color:' + this.Bottext_bot_color_glob + '"> ' + this_element.subtitle + ' </h2>' +
+            '<div class="buttonsContainer carousel-btn-container "> ' +
+            buttonsArrayString +
+            '</div></div></div>';
+    }
+    // creacion del contenedor del carousel
+    var carouselId = 'carousel-' + this.Element.querySelectorAll('.carousel').length + 1
+    var carouselHtml = '<div id="' + carouselId + '" class="slideshow-container carousel" data-current="1">';
+    carouselHtml += itemsArrayString;
+    carouselHtml += '<a id="prev-' + carouselId + '" data-carousel="' + carouselId + '" class="prev">&#10094;</a>' +
+        '<a id="next-' + carouselId + '" data-carousel="' + carouselId + '" class="next">&#10095;</a></div>';
+    /*NEW: intelligent link recognition*/
+    message = linkifyHtml(message)
+    var b = decodeURIComponent(message.toString().replace(/%/g, 'Ç'));
+    message = b.replace(/Ç/g, '%');
+    //carousel encapsulado en un mensaje
+    var messageHtml = '<div class="chat-message carruselColor2 left clearfix"><br><div class="chat-message-content msg-carousel clearfix" style="background:' + this.Botfondo_globo_bot + ';color:' + this.Bottext_bot_color_glob + '"><div class="clearfix"><p class="msg-text msg-bot">' + message + '</p></div>' + carouselHtml + '</div></div>'
+        //insercion del carousel y los mensajes previos.
+    this.ChatHistory.innerHTML = this.ChatHistory.innerHTML + messageHtml
+    var a = document.getElementsByClassName('linkified');
+    colorLink(a);
+
+    var historyHeight = this.ChatHistory.scrollHeight;
+
+    var btnPostback = this.Element.querySelectorAll('.btn-postback');
+    Array.prototype.slice.call(btnPostback).forEach(function(e) {
+        e.onclick = function() {
+            this.sendPostback(e)
+        }.bind(this);
+    }.bind(this));
+
+    if (detectIE()) {
+        this.ChatHistory.scrollTop = historyHeight;
+    } else {
+        this.ChatHistory.scroll({ top: historyHeight, left: 0, behavior: 'smooth' });
+    }
+
+    // Limpiar campo input
+    // this.MsgBox.value = ''
+    // vinculando el boton para pasar a la siguiente slide
+    document.getElementById('prev-' + carouselId).onclick = function(e) {
+            var carousel_id = e.target.dataset.carousel;
+            var carousel = document.getElementById(carousel_id);
+            var current = carousel.dataset.current;
+            var max = carousel.getElementsByClassName('mySlides').length;
+            current = parseInt(current);
+            var next = 0;
+            if (current == 1) {
+                next = max;
+            } else {
+                next = current - 1;
+            }
+            showSlides(current, next, carousel);
+        }
+        // vinculando el boton para pasar al anterior slide
+    document.getElementById('next-' + carouselId).onclick = function(e) {
+        var carousel_id = e.target.dataset.carousel;
+        var carousel = document.getElementById(carousel_id);
+        var current = carousel.dataset.current;
+        var max = carousel.getElementsByClassName('mySlides').length;
+        current = parseInt(current);
+        var next = 0;
+        if (current == max) {
+            next = 1;
+        } else {
+            next = current + 1;
+        }
+        showSlides(current, next, carousel);
+    }
+
+    // funcion para ocultar y mostrar el proximo slide
+    function showSlides(current, next, carousel) {
+        carousel.dataset.current = next;
+        carousel.querySelectorAll("[data-position='" + current + "']")[0].classList.remove("active");
+        carousel.querySelectorAll("[data-position='" + next + "']")[0].classList.add("active");
+    }
+
+}
+/*var msmbtnPostback = '';
+var object = null;
+var event = null;
+
+ChatBot.prototype.getLocation = function(e,thiss) {
+
+//function getLocation(e,thiss) {
+
+    if (navigator.geolocation) {
+        
+        object = thiss;
+
+        event = e;
+      
+       navigator.geolocation.getCurrentPosition(function(position) {
+            let lat = position.coords.latitude;
+            let long = position.coords.longitude;
+        
+            msmbtnPostback =  "Latitud: "+ lat + " Longitud: " + long;
+            object.sendPostback(event,msmbtnPostback);
+          
+        },null,{ enableHighAccuracy: true});
+
+    
+      } else { 
+        e.innerHTML = "Geolocation is not supported by this browser.";
+      }
+     // return msmbtnPostback;
+}*/
+ChatBot.prototype.printButtons = function(moment, text, buttons) {
+    var buttonsArrayString = '';
+    var ac = decodeURIComponent(text.toString().replace(/%/g, 'Ç'));
+    text = ac.replace(/Ç/g, '%');
+    for (var button in buttons) {
+        var a = decodeURIComponent(buttons[button].title.toString().replace(/%/g, 'Ç'));
+        buttons[button].title = a.replace(/Ç/g, '%');
+
+        switch (buttons[button].type) {
+            case 'postback':
+                buttonsArrayString += '<button    style="border-color:' + this.border_item + ';color:' + this.font_border_item + ';background:' + this.background_item + ' " class="btn btn-postback" data-payload="' + buttons[button].payload + '" data-title="' + buttons[button].title + '">' + buttons[button].title + '</button>';
+                break;
+            case 'web_url':
+                if (buttons[button].url.includes('http') == false) {
+                    buttons[button].url = 'http://' + buttons[button].url
+                }
+                if (buttons[button].target_url == 'local') {
+                    buttonsArrayString += '<a style="border-color:' + this.border_item + ';color:' + this.font_border_item + ';background:' + this.background_item + ' " class="btn btn-link" href="' + buttons[button].url + '" >' + buttons[button].title + '</a>';
+                } else {
+                    buttonsArrayString += '<a style="border-color:' + this.border_item + ';color:' + this.font_border_item + ';background:' + this.background_item + ' " class="btn btn-link" href="' + buttons[button].url + '" target="_blank">' + buttons[button].title + '</a>';
+                }
+                break;
+            case 'location':
+                buttonsArrayString += '<button    style="border-color:' + this.border_item + ';color:' + this.font_border_item + ';background:' + this.background_item + ' " class="btn btn-location" data-payload="' + buttons[button].payload + '" data-title="' + buttons[button].title + '">' + buttons[button].title + '</button>';
+                break;
+        }
+    }
+
+    var buttonsHtml = '<div class="buttonsContainer" >' + buttonsArrayString + '</div></div>'
+    var messageHtml = '<div class="chat-message buttonListColor left clearfix"><div style="text-align: left;margin-left: -25px;"><div class="body-chat_avatar-img">' + this.iconImg.outerHTML + '</div></div><div class="chat-message-title">' + this.BotName + '</div><div class="chat-message-content clearfix" style="background:' + this.Botfondo_globo_bot + ';color:' + this.Bottext_bot_color_glob + ';margin-left: 20px;margin-top: -15px;"><p class="msg-text msg-bot">' + text + '</p>' + buttonsHtml + '<span class="chat-time">' + moment + '</span></div></div>'
+        /*NEW: intelligent link recognition*/
+    messageHtml = linkifyHtml(messageHtml)
+    this.ChatHistory.innerHTML = this.ChatHistory.innerHTML + messageHtml
+    var a = document.getElementsByClassName('linkified');
+    colorLink(a);
+
+    var historyHeight = this.ChatHistory.scrollHeight;
+    var btnPostback = this.Element.querySelectorAll('.btn-postback');
+    Array.prototype.slice.call(btnPostback).forEach(function(e) {
+        e.onclick = function() {
+            this.sendPostback(e)
+        }.bind(this);
+    }.bind(this));
+
+    var btnPostback = this.Element.querySelectorAll('.btn-location');
+    Array.prototype.slice.call(btnPostback).forEach(function(e) {
+        e.onclick = function() {
+
+
+    //dynamicallyLoadScript('/botai/static/js/BotScript/geolocalization.js',myPrettyCode);
+    
+    //Función que obtiene la latitud y longitud de un usuario
+        getLocation(e,this);
+         
+        }.bind(this);
+    }.bind(this));
+
+
+    if (detectIE()) {
+        this.ChatHistory.scrollTop = historyHeight;
+    } else {
+        this.ChatHistory.scroll({ top: historyHeight, left: 0, behavior: 'smooth' });
+    }
+    //    this.MsgBox.value = ''        
+}
+
+ChatBot.prototype.printQuickReplies = function(moment, message, quickReplies) {
+    var itemsArrayString = '';
+    var ac = decodeURIComponent(message.toString().replace(/%/g, 'Ç'));
+    message = ac.replace(/Ç/g, '%');
+
+    for (var reply in quickReplies) {
+        var a = decodeURIComponent(quickReplies[reply].payload.toString().replace(/%/g, 'Ç'));
+        quickReplies[reply].payload = a.replace(/Ç/g, '%');
+        var b = decodeURIComponent(quickReplies[reply].title.toString().replace(/%/g, 'Ç'));
+        quickReplies[reply].title = b.replace(/Ç/g, '%');
+
+
+        itemsArrayString += '<button class="btn btn-xs btn-quickreply customQuickReplies" data-payload="' + quickReplies[reply].payload + '" data-title="' + quickReplies[reply].title + '">' + quickReplies[reply].title + '</button>'
+    }
+    var quickRepliesHtml = '<div class="quickRepliesContainer" >' + itemsArrayString + '</div></div>'
+    var messageHtml = '<div class="chat-message quickReplayColor left clearfix"><div style="text-align: left;margin-left: -25px;"><div class="body-chat_avatar-img">' + this.iconImg.outerHTML + '</div></div><div class="chat-message-title">' + this.BotName + '</div><div class="chat-message-content clearfix" style="background:' + this.Botfondo_globo_bot + ';color:' + this.Bottext_bot_color_glob + ';margin-left: 20px;margin-top: -15px;"><p class="msg-text msg-bot">' + message + '</p>' + quickRepliesHtml + '<span class="chat-time">' + moment + '</span></div></div>'
+        /*NEW: intelligent link recognition*/
+    messageHtml = linkifyHtml(messageHtml)
+    this.ChatHistory.innerHTML = this.ChatHistory.innerHTML + messageHtml
+    var a = document.getElementsByClassName('linkified');
+    colorLink(a);
+    var historyHeight = this.Element.querySelector('.chat-history').scrollHeight;
+
+
+    var btnPostback = this.Element.querySelectorAll('.btn-postback');
+    Array.prototype.slice.call(btnPostback).forEach(function(e) {
+        e.onclick = function() {
+            this.sendPostback(e)
+        }.bind(this);
+    }.bind(this));
+
+    var btnQuickreply = this.Element.querySelectorAll('.btn-quickreply');
+    Array.prototype.slice.call(btnQuickreply).forEach(function(e) {
+        //estilos quickreplay
+        e.style.color = this.font_border_item;
+        e.style.borderColor = this.border_item;
+        e.style.backgroundColor = this.background_item;
+        e.onclick = function() {
+            this.sendQuickreply(e)
+        }.bind(this);
+    }.bind(this));
+
+
+
+
+    if (detectIE()) {
+        this.ChatHistory.scrollTop = historyHeight;
+    } else {
+        this.ChatHistory.scroll({ top: historyHeight, left: 0, behavior: 'smooth' });
+    }
+    // Limpiar campo input
+    // this.MsgBox.value = ''
+
+}
+
+
+ChatBot.prototype.closeWebView = function(type) {
+    var respuesta = {};
+    respuesta.action = 'close';
+    respuesta.reply = ' '+type+'_finalizado  ' + 'iframe cerrado'
+    var r = JSON.stringify(respuesta);
+    parent.postMessage(r, window.location.origin + '/bot');
+
+}
+
+ChatBot.prototype.sendUploadQuickreply = function(boton) {
+    var moment = getTime();
+    var payload = boton.getAttribute('data-payload')
+    if (this.ChatHistory.querySelector('.upload_file_class')) {
+        this.ChatHistory.querySelector('.upload_file_class').remove()
+    }
+    var title = boton.getAttribute('data-title')
+    var msgObject = {
+        'idBotVersion': this.BotVersionId,
+        'idBot': this.BotId,
+        'object': 'page',
+        'entry': [{
+            'messaging': [{
+                'sender': { 'id': this.SenderId },
+                'recipient': { 'id': this.BaseUrl },
+                'message': {
+                    'upload_file': {
+                        'file_name': null,
+                        'data_file': null,
+                        'file_size': null,
+                        'payload': payload
+                    },
+                    'text': title
+                }
+            }]
+        }]
+    };
+    this.printMessage(moment, title, 'right');
+    this.enviarMensaje(msgObject);
+    boton.parentElement.innerHTML = ''
+}
+
+ChatBot.prototype.sendPostback = function(boton,message,type,format) {
+
+    var moment = getTime();
+    let payload = '';
+    let title = '';
+    if(boton)
+    {
+        payload = boton.getAttribute('data-payload')
+        title = boton.getAttribute('data-title')
+    }
+    
+    if(message)
+        title=message;
+    if(!type)
+        type=''
+    var msgObject = {
+        'idBotVersion': this.BotVersionId,
+        'idBot': this.BotId,
+        'object': 'page',
+        'entry': [{
+            'messaging': [{
+                'sender': { 'id': this.SenderId },
+                'recipient': { 'id': this.BaseUrl },
+                'postback': {
+                    'payload': payload,
+                    'text': title,
+                    'type':type,
+                    'format':format
+                }
+            }]
+        }]
+    };
+    this.printMessage(moment, title, 'right');
+    this.enviarMensaje(msgObject);
+}
+
+ChatBot.prototype.sendQuickreply = function(boton) {
+    var moment = getTime();
+    var payload = boton.getAttribute('data-payload')
+    var title = boton.getAttribute('data-title')
+    boton.parentElement.innerHTML = ''
+    var msgObject = {
+        'idBotVersion': this.BotVersionId,
+        'idBot': this.BotId,
+        'object': 'page',
+        'entry': [{
+            'messaging': [{
+                'sender': { 'id': this.SenderId },
+                'recipient': { 'id': this.BaseUrl },
+                'message': {
+                    'quick_reply': { 'payload': payload },
+                    'text': title
+                }
+            }]
+        }]
+    };
+    this.printMessage(moment, title, 'right');
+    this.enviarMensaje(msgObject);
+}
+
+ChatBot.prototype.printImg = function(moment, url) {
+    var html = '';
+    
+    var historyHeight = this.ChatHistory.scrollHeight;
+
+    if (detectIE()) {
+        html = '<div class="chat-message left clearfix"><div class="imgBox" style="background:' + this.Botfondo_globo_bot + ' "><a href="'+url+'" target="_blank"><img src="' + url + '" width="220px"/></a></div></div>';
+        this.ChatHistory.scrollTop = historyHeight;
+    } else {
+        html = '<div class="chat-message left clearfix"><div class="imgBox" style="background:' + this.Botfondo_globo_bot + ' "><img src="' + url + '" width="220px"/></div></div>';
+        this.ChatHistory.scroll({ top: historyHeight, left: 0, behavior: 'smooth' });
+    }
+
+    this.ChatHistory.innerHTML = this.ChatHistory.innerHTML + html
+}
+
+function paintFile(moment, url,ext,nameFile, BotHost) {
+    var html = '';
+    let extension = ''
+    let color = this.Botfondo_globo_bot;
+    let type = '';
+    let name = '';
+    if(url.lastIndexOf){
+        extension = url.substring(url.lastIndexOf('.') + 1, url.length );
+        let ultimo = url.lastIndexOf('\\');
+        if(ultimo==-1)
+            ultimo= url.lastIndexOf('/')
+        name = url.substring(ultimo + 1, url.length );
+
+        position = 'left';
+    }
+    if(ext)
+    {
+        let imagenes = ['jpg','jpeg','png','apng','bmp','gif','svg','ico','cur', 'jfif','pjpeg','pjp'];
+        if(imagenes.includes(ext))
+            extension=''
+        else
+            extension = ext;
+        
+            name = nameFile;
+            position = 'right';
+            color = '#ffffff00';//this.BotTextUserColor;
+    }
+        
+    
+
+    let nameHtml =  '<p class="msg-text msg-user">' + name + '</p>'
+    let momentHtml = '<div class="datetime-user"><span class="chat-time">' + moment + '</span></div>'
+    
+  
+    extension = extension.toLowerCase();
+    
+
+    if(url.indexOf('https://www.youtube.com/watch')>=0){
+        extension = url.substring(url.lastIndexOf('?v=') + 3, url.length );
+        console.log(extension)
+        html = '<div class="chat-message '+position+'" clearfix"><div class="imgBox" style="background:' + color + ' "><iframe width="220" height="140" src="https://www.youtube.com/embed/'+extension+'" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>'+momentHtml+'</div>';
+
+}else if(url.indexOf('https://vimeo.com')>=0)
+    {
+        extension = url.substring(url.lastIndexOf('/') + 1, url.length );
+        console.log(extension)
+        html = '<div class="chat-message '+position+'" clearfix"><div class="imgBox" style="background:' + color + ' "><iframe width="220" height="140" src="https://player.vimeo.com/video/'+extension+'" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>'+momentHtml+'</div>';
+
+    }
+    else
+    {
+        switch (extension){
+            case 'jpg':
+            case 'jpeg':
+            case 'png':
+            case 'apng':
+            case 'bmp':
+            case 'gif':
+            case 'svg':
+            case 'ico':
+            case 'cur':
+            case 'jfif':
+            case 'pjpeg':
+            case 'pjp':
+            case '':
+                html = '<div class="chat-message '+position+'" clearfix"><div class="imgBox" style="background:' + color + ' "><a href="'+url+'" target="_blank"><img alt="" src="'+url+'"  width="220px"/></a></div>'+momentHtml+'</div>';
+                break;
+            case 'oga':
+            case 'ogg':
+            case 'mp3':
+            case 'wav':
+            //case 'mpga': 
+                if(extension=='ogg'||extension=='oga')
+                    type="audio/ogg"
+                else if(extension=='mp3')
+                    type="audio/mpeg"
+                else if(extension=='wav')
+                    type="audio/wav"
+                html = '<div class="chat-message '+position+'" clearfix"><div class="imgBox" style="background:' + color + ' "><audio controls><source src="'+url+'" type="'+type+'">Your browser does not support the audio element.</audio></div>'+momentHtml+'</div>';
+                //html = '<div class="chat-message left clearfix"><div class="imgBox" style="background:' + this.Botfondo_globo_bot + ' "><a href="'+url+'"><img alt="" src="/botai/static/img/headphones.png" /></a></div></div>';
+                break;
+            case 'mp4':
+            case 'webm':
+            case 'ogv':
+                if(extension=='ogg'||extension=='ogv')
+                    type="video/ogg"
+                else if(extension=='mp4')
+                    type="video/mp4"
+                else if(extension=='webm')
+                    type="audio/webm"
+                html = '<div class="chat-message '+position+'" clearfix"><div class="imgBox" style="background:' + color + ' "><video width="220" height="140" controls><source src="'+url+'" type="'+type+'">Your browser does not support the video tag.</video></div>'+momentHtml+'</div>';
+                break;
+            case 'pdf':
+                html = '<div class="chat-message '+position+'" clearfix"><div class="imgBox" style="background:' + color + ' "><a href="'+url+'" target="_blank"><img alt="" src= "' + BotHost + '/botai/static/img/pdf_icon.png" width="75px"/></a></div>'+nameHtml+momentHtml+'</div>';
+                break;
+            case 'doc':
+            case 'docx':
+                html = '<div class="chat-message '+position+'" clearfix"><div class="imgBox" style="background:' +color + ' "><a href="'+url+'" target="_blank"><img alt="" src= "' + BotHost + '/botai/static/img/logo_word.png" width="75px" /></a></div>'+nameHtml+momentHtml+'</div>';       
+                break;
+            case 'xls':
+            case 'xlsx':
+                html = '<div class="chat-message '+position+'" clearfix"><div class="imgBox" style="background:' + color + ' "><a href="'+url+'" target="_blank"><img alt="" src="' + BotHost + '/botai/static/img/logo_excel.png" width="75px" /></a></div>'+nameHtml+momentHtml+'</div>';     
+                break;
+            default:
+                html = '<div class="chat-message '+position+'" clearfix"><div class="imgBox" style="background:' + color + ' "><a href="'+url+'" target="_blank"><img alt="" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iaXNvLTg4NTktMSI/Pg0KPCEtLSBHZW5lcmF0b3I6IEFkb2JlIElsbHVzdHJhdG9yIDE5LjAuMCwgU1ZHIEV4cG9ydCBQbHVnLUluIC4gU1ZHIFZlcnNpb246IDYuMDAgQnVpbGQgMCkgIC0tPg0KPHN2ZyB2ZXJzaW9uPSIxLjEiIGlkPSJMYXllcl8xIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB4PSIwcHgiIHk9IjBweCINCgkgdmlld0JveD0iMCAwIDUxMiA1MTIiIHN0eWxlPSJlbmFibGUtYmFja2dyb3VuZDpuZXcgMCAwIDUxMiA1MTI7IiB4bWw6c3BhY2U9InByZXNlcnZlIj4NCjxnPg0KCTxwYXRoIHN0eWxlPSJmaWxsOiMyRDUyN0M7IiBkPSJNMzY0Ljc0NSw1MTJjLTEuOTYxLDAtMy45NC0wLjM3OS01LjgyMy0xLjE1OGMtNS42ODctMi4zNTctOS4zOTctNy45MDctOS4zOTctMTQuMDY0VjQxMS40Nw0KCQljMC04LjQwNiw2LjgxNy0xNS4yMjMsMTUuMjIzLTE1LjIyM2g4NS4zMDdjNi4xNTgsMCwxMS43MDgsMy43MSwxNC4wNjQsOS4zOTdjMi4zNTUsNS42ODksMS4wNTIsMTIuMjM2LTMuMywxNi41OWwtODUuMzA3LDg1LjMwNw0KCQlDMzcyLjYwMSw1MTAuNDUzLDM2OC43MDcsNTEyLDM2NC43NDUsNTEyeiBNMzc5Ljk3MSw0MjYuNjkzdjMzLjMzMmwzMy4zMzItMzMuMzMySDM3OS45NzF6Ii8+DQoJPHBhdGggc3R5bGU9ImZpbGw6IzJENTI3QzsiIGQ9Ik0yOTcuNDEyLDUxMkg4My45MzFjLTIwLjUxOSwwLTM3LjIwOS0xNi42OTItMzcuMjA5LTM3LjIwOVYzNy4yMDlDNDYuNzIxLDE2LjY5Miw2My40MTIsMCw4My45MzEsMA0KCQloMzQ0LjEzN2MyMC41MTksMCwzNy4yMDksMTYuNjkyLDM3LjIwOSwzNy4yMDl2Mzc0LjI2YzAsNC4wMzctMS42MDQsNy45MDgtNC40NTksMTAuNzY0bC04NS4zMDcsODUuMzA3DQoJCWMtNS45NDYsNS45NDMtMTUuNTgyLDUuOTQzLTIxLjUzLDBjLTUuOTQ1LTUuOTQ1LTUuOTQ1LTE1LjU4NCwwLTIxLjUzbDgwLjg0OS04MC44NDlWMzcuMjA5YzAtMy43My0zLjAzNC02Ljc2NC02Ljc2NC02Ljc2NA0KCQlIODMuOTMxYy0zLjczLDAtNi43NjQsMy4wMzQtNi43NjQsNi43NjR2NDM3LjU4YzAsMy43MywzLjAzNCw2Ljc2NCw2Ljc2NCw2Ljc2NGgyMTMuNDgxYzguNDA2LDAsMTUuMjIzLDYuODE3LDE1LjIyMywxNS4yMjMNCgkJQzMxMi42MzUsNTA1LjE4MiwzMDUuODE4LDUxMiwyOTcuNDEyLDUxMnoiLz4NCjwvZz4NCjxwb2x5Z29uIHN0eWxlPSJmaWxsOiNDRUU4RkE7IiBwb2ludHM9IjI4Ny45NjgsMjM2LjA4NSAyODcuOTY4LDEyOS43ODcgMjI0LjAzMiwxMjkuNzg3IDIyNC4wMzIsMjM2LjA4NSAxNTIuMjY4LDIzNi4wODUgDQoJMjU2LDM4Mi4yMTMgMzU5LjczMiwyMzYuMDg1ICIvPg0KPHBhdGggc3R5bGU9ImZpbGw6IzJENTI3QzsiIGQ9Ik0yNTYsMzk3LjQzNGMtNC45MzIsMC05LjU1OC0yLjM4OC0xMi40MTMtNi40MTJMMTM5Ljg1NiwyNDQuODk2DQoJYy0zLjI5Ni00LjY0My0zLjcyNS0xMC43MzgtMS4xMTEtMTUuNzk3YzIuNjE0LTUuMDU5LDcuODMyLTguMjM3LDEzLjUyNi04LjIzN2g1Ni41NDF2LTkxLjA3NGMwLTguNDA2LDYuODE3LTE1LjIyMywxNS4yMjMtMTUuMjIzDQoJaDYzLjkzNmM4LjQwNiwwLDE1LjIyMyw2LjgxNywxNS4yMjMsMTUuMjIzdjkxLjA3NGg1Ni41NDFjNS42OTMsMCwxMC45MTIsMy4xNzksMTMuNTI2LDguMjM3DQoJYzIuNjE0LDUuMDU5LDIuMTg0LDExLjE1NC0xLjExMSwxNS43OTdMMjY4LjQxNiwzOTEuMDIyQzI2NS41NTgsMzk1LjA0NiwyNjAuOTMyLDM5Ny40MzQsMjU2LDM5Ny40MzR6IE0xODEuNzQ0LDI1MS4zMDgNCglMMjU2LDM1NS45MTRsNzQuMjU2LTEwNC42MDZoLTQyLjI4OGMtOC40MDYsMC0xNS4yMjMtNi44MTctMTUuMjIzLTE1LjIyM3YtOTEuMDc0aC0zMy40OXY5MS4wNzQNCgljMCw4LjQwNi02LjgxNywxNS4yMjMtMTUuMjIzLDE1LjIyM0gxODEuNzQ0eiIvPg0KPGc+DQo8L2c+DQo8Zz4NCjwvZz4NCjxnPg0KPC9nPg0KPGc+DQo8L2c+DQo8Zz4NCjwvZz4NCjxnPg0KPC9nPg0KPGc+DQo8L2c+DQo8Zz4NCjwvZz4NCjxnPg0KPC9nPg0KPGc+DQo8L2c+DQo8Zz4NCjwvZz4NCjxnPg0KPC9nPg0KPGc+DQo8L2c+DQo8Zz4NCjwvZz4NCjxnPg0KPC9nPg0KPC9zdmc+DQo="  width="75px"/></a></div>'+nameHtml+momentHtml+'</div>';
+               break;
+        }
+    }    
+      
+    return html;
+}
+ChatBot.prototype.printImgLink = function(moment, url,ext,nameFile) {
+    
+    const html = paintFile(moment, url,ext,nameFile,this.BotHost);
+
+    this.ChatHistory.innerHTML = this.ChatHistory.innerHTML + html
+    var historyHeight = this.ChatHistory.scrollHeight;
+
+
+    if (detectIE()) {
+        this.ChatHistory.scrollTop = historyHeight;
+    } else {
+        this.ChatHistory.scroll({ top: historyHeight, left: 0, behavior: 'smooth' });
+    }
+}
+
+ChatBot.prototype.applyConfiguration = function(config,firstTime) {
+
+    if(firstTime==true)
+    {
+    /* Configuracion del bot via socket */
+     
+     this.BotShowWindow = config.BotShowWindow;
+     this.BotShowWindowMovil = config.BotShowWindowMovil;
+     this.IconBotTyping = config.icon_bot_typing;
+     this.IconStartChat = config.icon_start_chat;
+     this.InitialStepSent = false;
+     this.BotName = config.BotName;
+     this.BotChatFileSize = config.BotChatFileSize;
+     this.SessionId = config.SessionId;
+     this.SenderId = config.SenderId;
+     if( window.localStorage && !window.localStorage.getItem('sessionid'))
+        window.localStorage.setItem('sessionid',config.SenderId);
+     this.Element.style.zIndex = '2000';
+     this.Element.style.fontSize = config.BotTextSize + 'px';
+     this.Header.style.backgroundColor = config.BotHeader;
+     this.ChatClose.style.backgroundColor = config.BotHeader;
+     this.ChatHistory.style.borderRightColor = config.BotBackground;
+     this.ChatHistory.style.borderLeftColor = config.BotBackground;
+     this.ChatHistory.style.backgroundColor = config.BotBackground;
+     this.BotObjects = config.BotObjects;
+     this.BotTextUserColor = config.BotTextUserColor;
+     this.EnableInputChat = config.disable_text_input;
+     this.Header.querySelector('.bot-name').innerHTML = this.BotName;
+     document.getElementById('btn-button-send').style.backgroundColor = config.Botback_color_btn_send;
+     document.getElementById('btn-button-send').style.color = config.Bottext_color_btn_send;
+     document.getElementById('btn-button-send').style.border = "none";
+     document.getElementById('btn-button-send').style.position = "absolute";
+     document.getElementById('btn-button-send').style.borderBottomRightRadius = "8px";
+     if(config.BotPosition==2){
+         document.getElementById('btn-button-send').style.marginLeft = "calc(50% - 36px)";
+         document.getElementById('btn-button-file').style.marginLeft = "calc(100% - 54px)";
+     }
+     else
+     {
+         document.getElementById('btn-button-send').style.marginLeft = "calc(100% - 36px)";
+         document.getElementById('btn-button-file').style.marginLeft = "calc(100% - 54px)";
+     }
+         
+     this.language = config.language_id;
+
+     document.getElementById('btn-button-file').style.backgroundColor = '#eee';//config.Botback_color_btn_send;
+     document.getElementById('btn-button-file').style.color = config.Bottext_color_btn_send;
+
+
+    
+     if (config.iconTxtBtnSend == "on") {
+         document.getElementById('btn-button-send').style.padding = "7px 7px !important;";
+         document.getElementById('btn-button-send').innerHTML = '<img src="https://botai.smartdataautomation.com/botai/static/img/send.png" style="height:20px;width:auto">'
+    
+
+         document.getElementById('btn-button-file').style.padding = "7px 7px !important;";
+         document.getElementById('btn-button-file').style.border = "none";
+         document.getElementById('btn-button-file').style.position = "absolute";
+         document.getElementById('btn-button-file').innerHTML = '<img alt="" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iMTFweCIgaGVpZ2h0PSIyMnB4IiB2aWV3Qm94PSIwIDAgMTEgMjIiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8IS0tIEdlbmVyYXRvcjogU2tldGNoIDUyLjUgKDY3NDY5KSAtIGh0dHA6Ly93d3cuYm9oZW1pYW5jb2RpbmcuY29tL3NrZXRjaCAtLT4KICAgIDx0aXRsZT5hdHRhY2hfZmlsZTwvdGl0bGU+CiAgICA8ZGVzYz5DcmVhdGVkIHdpdGggU2tldGNoLjwvZGVzYz4KICAgIDxnIGlkPSJJY29ucyIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPGcgaWQ9IlJvdW5kZWQiIHRyYW5zZm9ybT0idHJhbnNsYXRlKC04NTUuMDAwMDAwLCAtMjAxNS4wMDAwMDApIj4KICAgICAgICAgICAgPGcgaWQ9IkVkaXRvciIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTAwLjAwMDAwMCwgMTk2MC4wMDAwMDApIj4KICAgICAgICAgICAgICAgIDxnIGlkPSItUm91bmQtLy1FZGl0b3ItLy1hdHRhY2hfZmlsZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNzQ4LjAwMDAwMCwgNTQuMDAwMDAwKSI+CiAgICAgICAgICAgICAgICAgICAgPGc+CiAgICAgICAgICAgICAgICAgICAgICAgIDxwb2x5Z29uIGlkPSJQYXRoIiBwb2ludHM9IjAgMCAyNCAwIDI0IDI0IDAgMjQiPjwvcG9seWdvbj4KICAgICAgICAgICAgICAgICAgICAgICAgPHBhdGggZD0iTTE2LjUsNi43NSBMMTYuNSwxNy4zMyBDMTYuNSwxOS40MiAxNC45NywyMS4yOCAxMi44OSwyMS40OCBDMTAuNSwyMS43MSA4LjUsMTkuODQgOC41LDE3LjUgTDguNSw1LjE0IEM4LjUsMy44MyA5LjQ0LDIuNjQgMTAuNzQsMi41MSBDMTIuMjQsMi4zNiAxMy41LDMuNTMgMTMuNSw1IEwxMy41LDE1LjUgQzEzLjUsMTYuMDUgMTMuMDUsMTYuNSAxMi41LDE2LjUgQzExLjk1LDE2LjUgMTEuNSwxNi4wNSAxMS41LDE1LjUgTDExLjUsNi43NSBDMTEuNSw2LjM0IDExLjE2LDYgMTAuNzUsNiBDMTAuMzQsNiAxMCw2LjM0IDEwLDYuNzUgTDEwLDE1LjM2IEMxMCwxNi42NyAxMC45NCwxNy44NiAxMi4yNCwxNy45OSBDMTMuNzQsMTguMTQgMTUsMTYuOTcgMTUsMTUuNSBMMTUsNS4xNyBDMTUsMy4wOCAxMy40NywxLjIyIDExLjM5LDEuMDIgQzkuMDEsMC43OSA3LDIuNjYgNyw1IEw3LDE3LjI3IEM3LDIwLjE0IDkuMSwyMi43MSAxMS45NiwyMi45OCBDMTUuMjUsMjMuMjggMTgsMjAuNzIgMTgsMTcuNSBMMTgsNi43NSBDMTgsNi4zNCAxNy42Niw2IDE3LjI1LDYgQzE2Ljg0LDYgMTYuNSw2LjM0IDE2LjUsNi43NSBaIiBpZD0i8J+UuS1JY29uLUNvbG9yIiBmaWxsPSIjYTlhOWFiIj48L3BhdGg+CiAgICAgICAgICAgICAgICAgICAgPC9nPgogICAgICAgICAgICAgICAgPC9nPgogICAgICAgICAgICA8L2c+CiAgICAgICAgPC9nPgogICAgPC9nPgo8L3N2Zz4=" style="height: 20px; width: auto;">'
+
+     } else {
+         document.getElementById('btn-button-send').style.padding = "7px";
+         document.getElementById('btn-button-send').innerHTML = config.Bottext_btn_send;
+
+         document.getElementById('btn-button-file').style.padding = "7px 7px !important;";
+         document.getElementById('btn-button-file').style.border = "none";
+         document.getElementById('btn-button-file').style.position = "absolute";
+         document.getElementById('btn-button-file').innerHTML = '<img alt="" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iMTFweCIgaGVpZ2h0PSIyMnB4IiB2aWV3Qm94PSIwIDAgMTEgMjIiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8IS0tIEdlbmVyYXRvcjogU2tldGNoIDUyLjUgKDY3NDY5KSAtIGh0dHA6Ly93d3cuYm9oZW1pYW5jb2RpbmcuY29tL3NrZXRjaCAtLT4KICAgIDx0aXRsZT5hdHRhY2hfZmlsZTwvdGl0bGU+CiAgICA8ZGVzYz5DcmVhdGVkIHdpdGggU2tldGNoLjwvZGVzYz4KICAgIDxnIGlkPSJJY29ucyIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPGcgaWQ9IlJvdW5kZWQiIHRyYW5zZm9ybT0idHJhbnNsYXRlKC04NTUuMDAwMDAwLCAtMjAxNS4wMDAwMDApIj4KICAgICAgICAgICAgPGcgaWQ9IkVkaXRvciIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTAwLjAwMDAwMCwgMTk2MC4wMDAwMDApIj4KICAgICAgICAgICAgICAgIDxnIGlkPSItUm91bmQtLy1FZGl0b3ItLy1hdHRhY2hfZmlsZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNzQ4LjAwMDAwMCwgNTQuMDAwMDAwKSI+CiAgICAgICAgICAgICAgICAgICAgPGc+CiAgICAgICAgICAgICAgICAgICAgICAgIDxwb2x5Z29uIGlkPSJQYXRoIiBwb2ludHM9IjAgMCAyNCAwIDI0IDI0IDAgMjQiPjwvcG9seWdvbj4KICAgICAgICAgICAgICAgICAgICAgICAgPHBhdGggZD0iTTE2LjUsNi43NSBMMTYuNSwxNy4zMyBDMTYuNSwxOS40MiAxNC45NywyMS4yOCAxMi44OSwyMS40OCBDMTAuNSwyMS43MSA4LjUsMTkuODQgOC41LDE3LjUgTDguNSw1LjE0IEM4LjUsMy44MyA5LjQ0LDIuNjQgMTAuNzQsMi41MSBDMTIuMjQsMi4zNiAxMy41LDMuNTMgMTMuNSw1IEwxMy41LDE1LjUgQzEzLjUsMTYuMDUgMTMuMDUsMTYuNSAxMi41LDE2LjUgQzExLjk1LDE2LjUgMTEuNSwxNi4wNSAxMS41LDE1LjUgTDExLjUsNi43NSBDMTEuNSw2LjM0IDExLjE2LDYgMTAuNzUsNiBDMTAuMzQsNiAxMCw2LjM0IDEwLDYuNzUgTDEwLDE1LjM2IEMxMCwxNi42NyAxMC45NCwxNy44NiAxMi4yNCwxNy45OSBDMTMuNzQsMTguMTQgMTUsMTYuOTcgMTUsMTUuNSBMMTUsNS4xNyBDMTUsMy4wOCAxMy40NywxLjIyIDExLjM5LDEuMDIgQzkuMDEsMC43OSA3LDIuNjYgNyw1IEw3LDE3LjI3IEM3LDIwLjE0IDkuMSwyMi43MSAxMS45NiwyMi45OCBDMTUuMjUsMjMuMjggMTgsMjAuNzIgMTgsMTcuNSBMMTgsNi43NSBDMTgsNi4zNCAxNy42Niw2IDE3LjI1LDYgQzE2Ljg0LDYgMTYuNSw2LjM0IDE2LjUsNi43NSBaIiBpZD0i8J+UuS1JY29uLUNvbG9yIiBmaWxsPSIjYTlhOWFiIj48L3BhdGg+CiAgICAgICAgICAgICAgICAgICAgPC9nPgogICAgICAgICAgICAgICAgPC9nPgogICAgICAgICAgICA8L2c+CiAgICAgICAgPC9nPgogICAgPC9nPgo8L3N2Zz4=" style="height: 20px; width: auto;">'
+
+     }
+
+     this.Botfondo_globo_bot = config.Botfondo_globo_bot;
+     this.BotTextUserColor = config.BotTextUserColor
+     this.Botfondo_globo_bot = config.Botfondo_globo_bot
+     this.Botfondo_globo_user = config.Botfondo_globo_user
+     this.Botlink_bot_color_glob = config.Botlink_bot_color_glob
+     this.Botlink_user_color_glob = config.Botlink_user_color_glob
+     this.Bottext_bot_color_glob = config.Bottext_bot_color_glob
+     this.Bottext_user_color_glob = config.Bottext_user_color_glob
+     this.border_item = config.border_item
+     this.background_item = config.background_item
+     this.font_border_item = config.font_border_item
+     document.getElementById('icon-chat-close').style.backgroundColor = config.background_btn_close
+     document.getElementById('icon-chat-close').style.color = config.color_btn_close
+
+     var button_bot = document.getElementById('chat-button');
+     var position = config.BotPosition;
+
+     /* POSITION BOT */
+     switch (position) {
+         case 1:
+             this.Element.style.left = '2%';
+             this.Element.style.bottom = '10px';
+             button_bot.style.left = '2%';
+             button_bot.style.bottom = '10px';
+             break;
+         case 2:
+             this.Element.style.marginLeft = 'auto';
+             this.Element.style.marginRight = 'auto';
+             this.Element.style.right = '0px';
+             this.Element.style.left = '0px';
+             this.Element.style.bottom = '10px';
+             this.Element.style.textAlign = 'center';
+             button_bot.style.right = '0px';
+             button_bot.style.left = '0px';
+             button_bot.style.marginLeft = 'auto';
+             button_bot.style.marginRight = 'auto';
+             button_bot.style.bottom = '10px';
+             document.getElementById('btn-button-send').style.marginLeft = "calc(50% - 36px);";
+             document.getElementById('btn-button-file').style.marginLeft = "calc(50% - 46px);";
+             break;
+         case 3:
+             this.Element.style.right = '2%';
+             this.Element.style.bottom = '10px';
+             button_bot.style.right = '2%';
+             button_bot.style.bottom = '10px';
+             break;
+         case 4:
+             this.Element.style.right = '2%';
+             this.Element.style.top = '14%';
+             button_bot.style.right = '2%';
+             button_bot.style.top = '14%';
+             break;
+         case 5:
+             this.Element.style.left = '2%';
+             this.Element.style.top = '14%';
+             button_bot.style.left = '2%';
+             button_bot.style.top = '14%';
+             break;
+     }
+     /* ANIMATION */
+     this.BaseImg.style.display = 'block';
+
+     var BotAnimation = config.BotAnimation;
+     var button_avatar = document.getElementById('btn_open_chat');
+     switch (BotAnimation) {
+         case 'zoom':
+             button_avatar.setAttribute('class', 'btn-open btn_open_chat zoom_open_chat');
+             break;
+         case 'shake':
+             button_avatar.setAttribute('class', 'btn-open btn_open_chat shake_open_chat');
+             break;
+         case 'blur':
+             button_avatar.setAttribute('class', 'btn-open btn_open_chat filter_open_chat');
+             break;
+         default:
+             break;
+     }
+     /* DEFAULT TEXT placeholder*/
+     var placeholder_defau = config.BotPlaceholder;
+     var placeholder_default = document.getElementById('msgBox_input');
+     placeholder_default.setAttribute('placeholder', placeholder_defau);
+     setTimeout(
+         function() {
+             var elemento = document.createElement('pre')
+             elemento.id = 'connection_ready'
+             elemento.style.display = 'none';
+             var chat_container = this.Element.querySelector('.chat-container');
+
+             if (chat_container.innerHTML.indexOf(elemento.outerHTML) == -1) {
+                 chat_container.appendChild(elemento)
+             }
+         }.bind(this),
+         3000
+     );
+     }
+    else{
+        //this.SessionId = config.SessionId;
+        //this.SenderId = config.SenderId;
+
+        this.getSocketConfg();
+        this.get_last_mesj();
+
+        
+        if ( (/Mobi/.test(navigator.userAgent) && config.BotShowWindowMovil == 0 ) || config.BotShowWindow != 1) 
+        {
+            if (this.InitialStepSent == false) {
+                this.SendInitialStep(this.Params)
+            } 
+        }
+    }
+    return this;
+}
+
+// Create Element.remove() function if not exist
+if (!('remove' in Element.prototype)) {
+    Element.prototype.remove = function() {
+        if (this.parentNode) {
+            this.parentNode.removeChild(this);
+        }
+    };
+}
+
+/**
+ * detect IE
+ * returns version of IE or false, if browser is not Internet Explorer
+ */
+function detectIE() {
+    var ua = window.navigator.userAgent;
+
+    // Test values; Uncomment to check result …
+
+    // IE 10
+    // ua = 'Mozilla/5.0 (compatible; MSIE 10.0; Windows NT 6.2; Trident/6.0)';
+
+    // IE 11
+    // ua = 'Mozilla/5.0 (Windows NT 6.3; Trident/7.0; rv:11.0) like Gecko';
+
+    // Edge 12 (Spartan)
+    // ua = 'Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/39.0.2171.71 Safari/537.36 Edge/12.0';
+
+    // Edge 13
+    // ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/46.0.2486.0 Safari/537.36 Edge/13.10586';
+
+    var msie = ua.indexOf('MSIE ');
+    if (msie > 0) {
+        // IE 10 or older => return version number
+        return parseInt(ua.substring(msie + 5, ua.indexOf('.', msie)), 10);
+    }
+
+    var trident = ua.indexOf('Trident/');
+    if (trident > 0) {
+        // IE 11 => return version number
+        var rv = ua.indexOf('rv:');
+        return parseInt(ua.substring(rv + 3, ua.indexOf('.', rv)), 10);
+    }
+
+    var edge = ua.indexOf('Edge/');
+    if (edge > 0) {
+        // Edge (IE 12+) => return version number
+        return parseInt(ua.substring(edge + 5, ua.indexOf('.', edge)), 10);
+    }
+
+    // other browser
+    return false;
+}

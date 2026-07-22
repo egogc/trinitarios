@@ -1,0 +1,91 @@
+
+
+var msmbtnPostback = '';
+var data_dict = '';
+
+
+var getLocation = function(event,object) {
+
+    if (navigator.geolocation) {
+        
+       navigator.geolocation.getCurrentPosition(function(position) {
+            let lat = position.coords.latitude;
+            let long = position.coords.longitude;
+        
+            msmbtnPostback =  "Latitud: "+ lat + " Longitud: " + long;
+            object.sendPostback(event,msmbtnPostback,'location');
+          
+        },null,{ enableHighAccuracy: true});
+
+    
+      } else { 
+        e.innerHTML = "Geolocation is not supported by this browser.";
+      }
+}
+
+
+var getLocationCoordinates = function(data_dictEnd,msmbtnPostbackEnd,config,object) {
+
+  if (navigator.geolocation) {
+      
+     navigator.geolocation.getCurrentPosition(function(position) {
+          let lat = position.coords.latitude;
+          let long = position.coords.longitude;
+
+          let location = {}
+      
+          msmbtnPostback =  "Latitud: "+ lat + " Longitud: " + long;
+
+          if(config.item_type=='closest_location')
+          {
+            location.lat=`${lat}`
+            location.long=`${long}`
+            location.file=config.file;
+          }
+          else if(config.item_type=='route_location')
+          {
+            location.lat=`${lat}`
+            location.long=`${long}`
+            location.lat_des=`${lat}`
+            location.long_des=`${long}`
+          }
+          else
+          {
+            location.lat=`${lat}`
+            location.long=`${long}`
+          }
+
+        //   {
+        //     'lat':`${lat}`, 
+        //     'long':`${long}`
+        //  }
+
+          data_dict = {'format' : 'Decimal Degrees (DD)','values':{'lat':`${lat}`,'long':`${long}`}};
+
+          msgObject = {
+            'idBotVersion': object.BotVersionId,
+            'idBot': object.BotId,
+            'object': 'page',
+            'entry': [{
+                'messaging': [{
+                    'sender': { 'id': object.SenderId },
+                    'recipient': { 'id': object.BaseUrl },
+                    'message': {
+                        'text':  msmbtnPostback,
+                        'item_type': config.item_type,
+                        'location': location 
+                      }
+                }]
+            }]
+        };
+
+          object.enviarMensaje(msgObject);
+          //object.sendPlainMessage(msmbtnPostback,msgObject);
+        
+      },null,{ enableHighAccuracy: true});
+
+  
+    } else { 
+      e.innerHTML = "Geolocation is not supported by this browser.";
+    }
+}
